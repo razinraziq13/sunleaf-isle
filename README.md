@@ -2,6 +2,9 @@
 
 A cozy 3D farming and island-life web game built with **Vite**, **TypeScript**, and **Three.js**. Packaged for **Windows** (Electron) and **Android** (Capacitor).
 
+- **Play online:** https://razinraziq13.github.io/sunleaf-isle/
+- **Downloads (`.exe` / `.apk`):** https://github.com/razinraziq13/sunleaf-isle/releases/latest
+
 ## Play in the Browser
 
 ```bash
