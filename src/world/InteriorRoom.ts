@@ -8,6 +8,9 @@ export class InteriorRoom {
   private readonly bedTiles = new Set<string>(['1,1', '2,1', '1,2', '2,2']);
   private readonly exitTiles = new Set<string>(['4,9', '5,9']);
   private readonly mirrorTile = { gx: 8, gz: 1 };
+  private readonly tier2Group = new THREE.Group();
+  private readonly tier3Group = new THREE.Group();
+  public currentTier: 1 | 2 | 3 = 1;
 
   constructor() {
     this.group.name = 'InteriorRoom';
@@ -108,6 +111,7 @@ export class InteriorRoom {
 
     // Standing Wooden Wardrobe Mirror (NE wall: gx 8, gz 1)
     this.buildWardrobeMirror();
+    this.buildTierExpansions();
 
     // Front Door Exit Welcome Rug (south center: gx 4..5, gz 9)
     const rugMat = new THREE.MeshStandardMaterial({ color: 0x89ba7a, roughness: 0.92, flatShading: true });
@@ -225,6 +229,53 @@ export class InteriorRoom {
   public isNearExit(wx: number, wz: number): boolean {
     const p = this.gridToWorld(4.5, 9.0);
     return Math.hypot(wx - p.wx, wz - p.wz) <= 1.65;
+  }
+
+  private buildTierExpansions(): void {
+    const plankMat = new THREE.MeshStandardMaterial({ color: 0xb88959, roughness: 0.85, flatShading: true });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xfff3e0, roughness: 0.88, flatShading: true });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x6b452c, roughness: 0.86, flatShading: true });
+    const counterMat = new THREE.MeshStandardMaterial({ color: 0xe6d6bc, roughness: 0.78 });
+
+    // Tier 2: Homestead Expansion (east kitchen wing + warm counter nook!)
+    const wing2 = new THREE.Mesh(new THREE.BoxGeometry(4, 0.24, 12), plankMat);
+    wing2.position.set(7, -0.12, 1);
+    wing2.receiveShadow = true;
+    const wing2Wall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.0, 0.28), wallMat);
+    wing2Wall.position.set(7, 1.5, -5.14);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.86, 0.9), trimMat);
+    counter.position.set(6.8, 0.43, -4.35);
+    counter.castShadow = true;
+    const counterTop = new THREE.Mesh(new THREE.BoxGeometry(2.72, 0.08, 0.98), counterMat);
+    counterTop.position.set(6.8, 0.9, -4.35);
+    const kettle = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshStandardMaterial({ color: 0x6fa8b8, metalness: 0.3, roughness: 0.4 }));
+    kettle.position.set(6.2, 1.1, -4.35);
+    this.tier2Group.add(wing2, wing2Wall, counter, counterTop, kettle);
+    this.tier2Group.visible = false;
+    this.group.add(this.tier2Group);
+
+    // Tier 3: Grand Island Villa (extra south-east loft & grand hearth fireplace!)
+    const wing3 = new THREE.Mesh(new THREE.BoxGeometry(6, 0.24, 2), plankMat);
+    wing3.position.set(6, -0.12, 8);
+    wing3.receiveShadow = true;
+    const loft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.42, 3.0), trimMat);
+    loft.position.set(7.1, 0.21, 5.2);
+    loft.receiveShadow = true;
+    const loftRug = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 2.0), new THREE.MeshStandardMaterial({ color: 0xc95b4e, roughness: 0.9 }));
+    loftRug.position.set(7.1, 0.45, 5.2);
+    const hearth = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.1, 0.8), new THREE.MeshStandardMaterial({ color: 0x8f6b58, roughness: 0.9 }));
+    hearth.position.set(8.2, 1.05, -4.5);
+    const fireGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshStandardMaterial({ color: 0xffa630, emissive: 0xff7b24, emissiveIntensity: 1.2 }));
+    fireGlow.position.set(8.2, 0.55, -4.1);
+    this.tier3Group.add(wing3, loft, loftRug, hearth, fireGlow);
+    this.tier3Group.visible = false;
+    this.group.add(this.tier3Group);
+  }
+
+  public setTier(tier: 1 | 2 | 3): void {
+    this.currentTier = tier;
+    this.tier2Group.visible = tier >= 2;
+    this.tier3Group.visible = tier >= 3;
   }
 
   public getDoorSpawnPos(): { wx: number; wz: number } {

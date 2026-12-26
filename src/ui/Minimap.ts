@@ -1,4 +1,4 @@
-import { GRID_SIZE, type GridCoord, type NpcId } from '../types';
+import type { GridCoord, NpcId } from '../types';
 import type { SeasonPalette } from '../systems/SeasonSystem';
 import type { TerrainGrid } from '../world/TerrainGrid';
 import type { DistrictLabel, FastTravelSignpost } from '../world/IslandGenerator';
@@ -16,6 +16,7 @@ export class Minimap {
   private readonly compactSize = 148;
   private readonly overlaySize = 420;
   private lastDrawTime = 0;
+  private offWidth = 128;
   private districtLabels: DistrictLabel[] = [];
   private signposts: FastTravelSignpost[] = [];
 
@@ -57,8 +58,8 @@ export class Minimap {
     this.ctx = this.canvas.getContext('2d')!;
 
     this.offscreen = document.createElement('canvas');
-    this.offscreen.width = GRID_SIZE;
-    this.offscreen.height = GRID_SIZE;
+    this.offscreen.width = 128;
+    this.offscreen.height = 128;
     this.offCtx = this.offscreen.getContext('2d')!;
 
     this.wrap.appendChild(this.toggleBtn);
@@ -83,13 +84,19 @@ export class Minimap {
   }
 
   public rebuildTerrain(terrain: TerrainGrid, palette: SeasonPalette): void {
-    const img = this.offCtx.createImageData(GRID_SIZE, GRID_SIZE);
+    const n = terrain.size;
+    if (this.offWidth !== n) {
+      this.offWidth = n;
+      this.offscreen.width = n;
+      this.offscreen.height = n;
+    }
+    const img = this.offCtx.createImageData(n, n);
     const data = img.data;
     const hexToRgb = (hex: number): [number, number, number] => [
       (hex >> 16) & 255, (hex >> 8) & 255, hex & 255,
     ];
-    for (let gz = 0; gz < GRID_SIZE; gz++) {
-      for (let gx = 0; gx < GRID_SIZE; gx++) {
+    for (let gz = 0; gz < n; gz++) {
+      for (let gx = 0; gx < n; gx++) {
         const cell = terrain.cells[gz][gx];
         let hex = palette.water;
         if (cell.type === 'grass') hex = cell.elevation >= 3 ? 0xa3de90 : cell.elevation >= 2 ? palette.grassHigh : palette.grassA;
@@ -100,7 +107,7 @@ export class Minimap {
         else if (cell.type === 'ramp') hex = 0xe3b478;
         else if (cell.type === 'bridge') hex = 0xb8824d;
         const [r, g, b] = hexToRgb(hex);
-        const i = (gz * GRID_SIZE + gx) * 4;
+        const i = (gz * n + gx) * 4;
         data[i] = r;
         data[i + 1] = g;
         data[i + 2] = b;
@@ -128,7 +135,7 @@ export class Minimap {
     this.lastDrawTime = nowMs;
 
     const sz = this.canvas.width;
-    const s = sz / GRID_SIZE;
+    const s = sz / this.offWidth;
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, sz, sz);
@@ -154,7 +161,14 @@ export class Minimap {
     }
 
     // NPCs
-    const npcColors: Record<NpcId, string> = { milo: '#d96b4f', pip: '#4da866', luna: '#4c94d4' };
+    const npcColors: Record<NpcId, string> = {
+      milo: '#d96b4f',
+      pip: '#4da866',
+      luna: '#4c94d4',
+      hana: '#c95f55',
+      idris: '#3f706f',
+      flora: '#e5b12e',
+    };
     for (const n of npcs) {
       ctx.beginPath();
       ctx.arc((n.gx + 0.5) * s, (n.gz + 0.5) * s, this.isExpandedOverlay ? 5.5 : 2.8, 0, Math.PI * 2);

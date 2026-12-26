@@ -320,6 +320,21 @@ export class AudioSystem {
     this.tone(1174, 0.13, 'triangle', 0.11, undefined, 0.075);
   }
 
+  public playRibbit(): void {
+    this.tone(165, 0.07, 'triangle', 0.04, 210);
+    this.tone(155, 0.09, 'triangle', 0.035, 195, 0.1);
+  }
+
+  public playDetectorPing(urgency: number): void {
+    const pitch = 680 + Math.min(1, Math.max(0, urgency)) * 560;
+    this.tone(pitch, 0.06, 'sine', 0.06);
+  }
+
+  public playStoneSkip(skipNum: number): void {
+    this.tone(420 + skipNum * 95, 0.07, 'sine', 0.07, 680 + skipNum * 110);
+    this.noiseBurst(1100 + skipNum * 150, 1.8, 0.05, 0.04);
+  }
+
   public playCatch(): void {
     this.tone(523, 0.11, 'triangle', 0.09);
     this.tone(659, 0.11, 'triangle', 0.09, undefined, 0.08);
@@ -624,16 +639,42 @@ export class AudioSystem {
     }
   }
 
-  /** Plays the hand-composed 16-bar F-major cozy waltz ("Sunleaf Waltz"). */
-  public updateMusic(_dt: number, isTwilight: boolean): void {
+  private zoneAmbTimer = 2.8;
+
+  /** Plays zone-aware gentle birdsong (farm/woods), ocean surf (coast/reef), or cave drips. */
+  public updateZoneAmbience(zoneId: string, dt: number, isIndoors: boolean): void {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running' || isIndoors) return;
+    this.zoneAmbTimer -= dt;
+    if (this.zoneAmbTimer > 0) return;
+
+    if (zoneId === 'goldenCoast' || zoneId === 'reef') {
+      this.noiseBurst(380, 0.65, 1.35, 0.042);
+      this.zoneAmbTimer = 3.8 + Math.random() * 2.4;
+    } else if (zoneId === 'cave') {
+      const f = 980 + Math.random() * 340;
+      this.tone(f, 0.22, 'sine', 0.025, f * 0.78);
+      this.zoneAmbTimer = 2.8 + Math.random() * 3.0;
+    } else if (zoneId === 'farm' || zoneId === 'pineWoods' || zoneId === 'meadow') {
+      const f = 1480 + Math.random() * 480;
+      this.tone(f, 0.08, 'sine', 0.014, f * 1.18);
+      this.tone(f * 1.15, 0.09, 'sine', 0.012, f * 0.96, 0.11);
+      this.zoneAmbTimer = 4.2 + Math.random() * 4.5;
+    } else {
+      this.zoneAmbTimer = 4.0;
+    }
+  }
+
+  /** Plays the hand-composed 16-bar F-major cozy waltz ("Sunleaf Waltz"), or hearth/crystal ambience indoors/in caves. */
+  public updateMusic(_dt: number, isTwilight: boolean, mode: 'outdoor' | 'interior' | 'cave' = 'outdoor'): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.musicBus) return;
     const now = this.ctx.currentTime;
 
     if (this.musicFilter) {
-      this.musicFilter.frequency.setTargetAtTime(isTwilight ? 1100 : 2200, now, 0.4);
+      const targetCutoff = mode === 'interior' ? 1250 : mode === 'cave' ? 1500 : isTwilight ? 1100 : 2200;
+      this.musicFilter.frequency.setTargetAtTime(targetCutoff, now, 0.4);
     }
 
-    const bpm = isTwilight ? 80 : 104;
+    const bpm = mode === 'cave' ? 72 : mode === 'interior' ? 78 : isTwilight ? 80 : 104;
     const stepDur = 60 / bpm / 2;
 
     if (this.nextStepTime === 0 || now - this.nextStepTime > 0.5) {
@@ -641,7 +682,14 @@ export class AudioSystem {
     }
 
     while (this.nextStepTime < now + 0.18) {
-      this.scheduleWaltzStep(this.musicStep, this.nextStepTime, stepDur, isTwilight);
+      if (mode === 'cave') {
+        if (this.musicStep % 3 === 0) {
+          const crystalMidi = [72, 76, 79, 81, 84, 79, 74, 72][Math.floor(this.musicStep / 3) % 8];
+          this.playLeadVoice(midiToFreq(crystalMidi), this.nextStepTime, stepDur * 3.5, 0.042, true);
+        }
+      } else {
+        this.scheduleWaltzStep(this.musicStep, this.nextStepTime, stepDur, isTwilight || mode === 'interior');
+      }
       this.musicStep = (this.musicStep + 1) % TOTAL_WALTZ_STEPS;
       this.nextStepTime += stepDur;
     }

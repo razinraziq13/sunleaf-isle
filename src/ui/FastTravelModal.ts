@@ -6,6 +6,8 @@ const SIGNPOST_ICONS: Record<FastTravelId, string> = {
   plaza: '🏪',
   pineWoods: '🌲',
   goldenCoast: '🏖️',
+  westCove: '🌊',
+  eastWilds: '🌿',
 };
 
 export class FastTravelModal {

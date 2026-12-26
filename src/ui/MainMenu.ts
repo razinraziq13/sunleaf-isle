@@ -1,7 +1,10 @@
 import { listSlots, type SlotFile } from '../systems/SaveSystem';
 import type { Settings } from '../systems/SettingsSystem';
 import { settingsModal } from './SettingsModal';
-import { saveSlots, setupFarm, type Start } from './SaveSlotsModal';
+import { saveSlots, type Start } from './SaveSlotsModal';
+import { setupNewGame } from './NewGameModal';
+import type { CharacterPreview } from '../player/CharacterPreview';
+import { t } from '../i18n/translations';
 import { pauseModal, type PauseActions } from './PauseModal';
 import './menu.css';
 
@@ -19,7 +22,12 @@ export class MainMenu {
   private back = () => this.close();
   private recent?: SlotFile;
 
-  constructor(private start: Start, private settings: Settings, private change: (s: Settings) => boolean) {
+  constructor(
+    private start: Start,
+    private settings: Settings,
+    private change: (s: Settings) => boolean,
+    private preview: CharacterPreview,
+  ) {
     this.title.className = 'sunleaf title-screen';
     this.dialog.className = 'sunleaf';
     this.title.innerHTML = `<div class="title-board">
@@ -50,7 +58,15 @@ export class MainMenu {
     try {
       this.recent = listSlots().filter(f => f.data).sort((a,b) => b.data!.lastPlayed - a.data!.lastPlayed || b.data!.lastSaved - a.data!.lastSaved)[0];
     } catch { warning = 'Browser storage is unavailable. Enable it to play.'; }
-    const [resume, create] = this.title.querySelectorAll('button');
+    const btns = this.title.querySelectorAll('button');
+    const lang = this.settings.language;
+    btns[0].textContent = t('continue', lang);
+    btns[1].textContent = t('newGame', lang);
+    btns[2].textContent = t('loadGame', lang);
+    btns[3].textContent = t('settings', lang);
+    btns[4].textContent = t('controls', lang);
+    btns[5].textContent = t('credits', lang);
+    const [resume, create] = btns;
     resume.hidden = !this.recent;
     resume.classList.toggle('primary', !!this.recent);
     create.classList.toggle('primary', !this.recent);
@@ -58,6 +74,7 @@ export class MainMenu {
   }
 
   close() {
+    this.preview.detach();
     this.dialog.close();
     this.dialog.replaceChildren();
     this.title.hidden = true;
@@ -82,8 +99,8 @@ export class MainMenu {
   }
 
   private newFarm(file?: SlotFile) {
-    const root = this.panel('New Game', file ? () => this.manager() : undefined);
-    try { setupFarm(root, this.start, file); }
+    const root = this.panel('New Game', file ? () => this.manager() : undefined, true);
+    try { setupNewGame(root, this.start, this.preview, file); }
     catch { root.textContent = 'Enable browser storage to start a farm.'; }
   }
 

@@ -52,6 +52,17 @@ const SEED_SVGS: Record<CropType, string> = {
     <ellipse cx="14" cy="14.5" rx="7.8" ry="6" fill="#f29235" stroke="#bd621a" stroke-width="1.4"/>
     <ellipse cx="14" cy="14.5" rx="3.8" ry="6" fill="#f7a44d" stroke="#bd621a" stroke-width="1.1"/>
   </svg>`,
+  melon: `<svg class="hotbar-svg-icon" viewBox="0 0 28 24" aria-hidden="true">
+    <circle cx="14" cy="12.5" r="8.2" fill="#63bf6b" stroke="#387d3f" stroke-width="1.6"/>
+    <path d="M9.5 6.8Q14 12.5 9.5 18.2M18.5 6.8Q14 12.5 18.5 18.2" stroke="#387d3f" stroke-width="1.2" fill="none"/>
+  </svg>`,
+  yam: `<svg class="hotbar-svg-icon" viewBox="0 0 28 24" aria-hidden="true">
+    <ellipse cx="14" cy="13" rx="5.6" ry="7.8" transform="rotate(-18 14 13)" fill="#a85ca8" stroke="#6c346c" stroke-width="1.5"/>
+  </svg>`,
+  frostberry: `<svg class="hotbar-svg-icon" viewBox="0 0 28 24" aria-hidden="true">
+    <circle cx="14" cy="13" r="6.8" fill="#82d4ff" stroke="#3d82b8" stroke-width="1.6"/>
+    <path d="M14 4.5l1.8 2.8h-3.6z" fill="#e8f8ff"/>
+  </svg>`,
 };
 
 const ROD_SVG = `<svg class="hotbar-svg-icon" viewBox="0 0 28 24" aria-hidden="true">

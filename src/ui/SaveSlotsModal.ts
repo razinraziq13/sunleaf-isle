@@ -1,10 +1,12 @@
-import { createDefaultAppearance, type PlayerAppearance } from '../types';
-import { listSlots, parseSave, writeSlot, type SlotFile, type FarmSave } from '../systems/SaveSystem';
+import { createDefaultAppearance, type IslandArchetype, type MapSize, type PlayerAppearance } from '../types';
+import { decodeSaveCode, encodeSaveCode, listSlots, parseSave, writeSlot, type SlotFile, type FarmSave } from '../systems/SaveSystem';
 
 export interface NewFarm {
   playerName: string;
   farmName: string;
   appearance: PlayerAppearance;
+  mapSize?: MapSize;
+  archetype?: IslandArchetype;
 }
 export type Start = (file: SlotFile, setup?: NewFarm) => void;
 
@@ -48,11 +50,23 @@ function exportSave(file: SlotFile) {
 
 export function saveSlots(root: HTMLElement, start: Start, setup: (file: SlotFile) => void, refresh: () => void) {
   const files = listSlots();
-  root.innerHTML = '<div class="slot-grid"></div><div class="import-row"><button class="quiet">Import Save (.json)</button><input hidden type="file" accept=".json,application/json"><span role="status"></span></div>';
+  root.innerHTML = '<div class="slot-grid"></div><div class="import-row"><button class="quiet" id="import-json-btn">Import Save (.json)</button><button class="quiet" id="paste-code-btn">Paste Save Code</button><input hidden type="file" accept=".json,application/json"><span role="status"></span></div>';
   const message = root.querySelector('span')!;
   let incoming: FarmSave | undefined;
   const input = root.querySelector('input')!;
-  root.querySelector('button')!.onclick = () => input.click();
+  root.querySelector<HTMLButtonElement>('#import-json-btn')!.onclick = () => input.click();
+  root.querySelector<HTMLButtonElement>('#paste-code-btn')!.onclick = () => {
+    const pasted = window.prompt('Paste your SUNLEAF1: save code here:');
+    if (!pasted) return;
+    const decoded = decodeSaveCode(pasted);
+    if (!decoded) {
+      message.textContent = 'Invalid save code. Please copy the full SUNLEAF1: string.';
+      return;
+    }
+    incoming = decoded;
+    message.textContent = 'Choose a slot for ' + incoming.farmName;
+    root.querySelectorAll<HTMLButtonElement>('.slot-choice').forEach((b, i) => b.textContent = 'Import to Slot ' + files[i].slot);
+  };
   input.onchange = async () => {
     const source = input.files?.[0];
     if (!source) return;
@@ -82,7 +96,8 @@ export function saveSlots(root: HTMLElement, start: Start, setup: (file: SlotFil
       card.querySelector('strong')!.textContent = data.farmName;
       const minutes = Math.floor(data.playtime / 60);
       card.querySelector('p')!.textContent = [
-        data.playerName, data.season[0].toUpperCase() + data.season.slice(1) + ' · Day ' + data.day,
+        data.playerName + (data.v3?.activeTitle ? ` · ${data.v3.activeTitle}` : ''),
+        data.season[0].toUpperCase() + data.season.slice(1) + ' · Day ' + data.day,
         data.coins + ' coins', 'Playtime ' + (minutes ? Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm' : Math.floor(data.playtime) + 's'),
         'Last saved', data.lastSaved ? new Date(data.lastSaved).toLocaleString() : 'Original save',
       ].join('\n');
@@ -98,9 +113,18 @@ export function saveSlots(root: HTMLElement, start: Start, setup: (file: SlotFil
     };
     if (file.raw !== null) {
       const options = document.createElement('div');
-      options.innerHTML = '<button class="quiet">Export (.json)</button><button class="quiet danger">Delete</button>';
+      options.innerHTML = '<button class="quiet">Copy Code</button><button class="quiet">Export (.json)</button><button class="quiet danger">Delete</button>';
       card.append(options);
-      const [download, remove] = options.querySelectorAll('button');
+      const [copyCode, download, remove] = options.querySelectorAll('button');
+      copyCode.onclick = async () => {
+        const code = encodeSaveCode(file.raw!);
+        try {
+          await navigator.clipboard.writeText(code);
+          message.textContent = `Slot ${file.slot} save code copied!`;
+        } catch {
+          window.prompt('Copy your save code:', code);
+        }
+      };
       download.onclick = () => exportSave(file);
       remove.onclick = () => {
         if (!confirm('Permanently delete Slot ' + file.slot + '? This cannot be undone.')) return;

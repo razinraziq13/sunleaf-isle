@@ -1,6 +1,6 @@
 import { groundShadow } from '../world/ProceduralTextures';
 import * as THREE from 'three';
-import type { HatId, PlayerAppearance, ToolId } from '../types';
+import type { HairStyle, HatId, PlayerAppearance, ToolId } from '../types';
 
 export class PlayerModel {
   public readonly group = new THREE.Group();
@@ -13,6 +13,8 @@ export class PlayerModel {
   private readonly toolHolder = new THREE.Group();
   private readonly toolMeshes = new Map<ToolId, THREE.Group>();
   private readonly hatMeshes = new Map<HatId, THREE.Group>();
+  private readonly hairStyleMeshes = new Map<HairStyle, THREE.Group>();
+  private readonly skinMat: THREE.MeshStandardMaterial;
   private readonly hairMat: THREE.MeshStandardMaterial;
   private readonly shirtMat: THREE.MeshStandardMaterial;
   private readonly overallMat: THREE.MeshStandardMaterial;
@@ -22,11 +24,17 @@ export class PlayerModel {
   private idlePhase = 0;
   private swingTimer = 0;
   private waveTimer = 0;
+  private celebrateTimer = 0;
   private activeTool: ToolId = 'hoe';
   private sitting = false;
 
   public triggerWave(): void {
     this.waveTimer = 1.1;
+  }
+
+  public triggerCelebrate(): void {
+    this.celebrateTimer = 0.55;
+    this.waveTimer = 0.9;
   }
 
   public setSitting(sitting: boolean): void {
@@ -42,6 +50,7 @@ export class PlayerModel {
     const hairMat = new THREE.MeshStandardMaterial({ color: 0x6b442a, roughness: 0.85, flatShading: true });
     const shirtMat = new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.85 });
     const overallMat = new THREE.MeshStandardMaterial({ color: 0x6ea6d4, roughness: 0.82, flatShading: true });
+    this.skinMat = skinMat;
     this.hairMat = hairMat;
     this.shirtMat = shirtMat;
     this.overallMat = overallMat;
@@ -104,12 +113,63 @@ export class PlayerModel {
     head.receiveShadow = true;
     this.headGroup.add(head);
 
-    // Cute hair cap in back/sides
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.315, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-    hair.position.set(0, 0.02, -0.03);
-    hair.rotation.x = -0.25;
-    hair.castShadow = true;
-    this.headGroup.add(hair);
+    // 4 Hair styles (short, bob, ponytail, curly)
+    const hairCapGeo = new THREE.SphereGeometry(0.315, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    const shortHair = new THREE.Group();
+    const shortCap = new THREE.Mesh(hairCapGeo, hairMat);
+    shortCap.position.set(0, 0.02, -0.03);
+    shortCap.rotation.x = -0.25;
+    shortCap.castShadow = true;
+    const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.12), hairMat);
+    bangs.position.set(0, 0.19, 0.22);
+    bangs.rotation.x = 0.25;
+    shortHair.add(shortCap, bangs);
+    this.hairStyleMeshes.set('short', shortHair);
+
+    const bobHair = new THREE.Group();
+    const bobCap = shortCap.clone();
+    const bobBack = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.34, 12), hairMat);
+    bobBack.position.set(0, -0.05, -0.09);
+    bobBack.castShadow = true;
+    for (const sx of [-0.26, 0.26]) {
+      const side = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.2, 4, 8), hairMat);
+      side.position.set(sx, -0.05, 0.02);
+      bobHair.add(side);
+    }
+    bobHair.add(bobCap, bobBack);
+    this.hairStyleMeshes.set('bob', bobHair);
+
+    const ponytailHair = new THREE.Group();
+    const ptCap = shortCap.clone();
+    const ptBand = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.025, 6, 10), ribbonMat);
+    ptBand.position.set(0, 0.12, -0.3);
+    ptBand.rotation.x = Math.PI / 2 - 0.35;
+    const ptTail = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.24, 5, 8), hairMat);
+    ptTail.position.set(0, -0.04, -0.38);
+    ptTail.rotation.x = 0.35;
+    ptTail.castShadow = true;
+    ponytailHair.add(ptCap, ptBand, ptTail);
+    this.hairStyleMeshes.set('ponytail', ponytailHair);
+
+    const curlyHair = new THREE.Group();
+    const cuCap = shortCap.clone();
+    curlyHair.add(cuCap);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.115, 0), hairMat);
+      puff.position.set(Math.cos(a) * 0.26, 0.08 + (i % 2) * 0.07, Math.sin(a) * 0.26 - 0.04);
+      puff.castShadow = true;
+      curlyHair.add(puff);
+    }
+    const topPuff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), hairMat);
+    topPuff.position.set(0, 0.28, -0.02);
+    curlyHair.add(topPuff);
+    this.hairStyleMeshes.set('curly', curlyHair);
+
+    for (const [style, hg] of this.hairStyleMeshes.entries()) {
+      hg.visible = style === 'short';
+      this.headGroup.add(hg);
+    }
 
     // Dot eyes & rosy blush cheeks
     for (const sx of [-0.11, 0.11]) {
@@ -217,6 +277,50 @@ export class PlayerModel {
     cozyBeanie.add(bDome, bCuff, pom);
     this.hatMeshes.set('cozyBeanie', cozyBeanie);
 
+    // 8. Sailor Cap (Captain Koko's Merchant Boat)
+    const sailorCap = new THREE.Group();
+    const sailorTop = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.16, 12), whiteMat);
+    sailorTop.position.y = 0.28;
+    const sailorBand = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.295, 0.07, 12), new THREE.MeshStandardMaterial({ color: 0x244675 }));
+    sailorBand.position.y = 0.21;
+    const sailorVisor = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.2), new THREE.MeshStandardMaterial({ color: 0x1d3557 }));
+    sailorVisor.position.set(0, 0.18, 0.24);
+    const sailorBadge = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), new THREE.MeshStandardMaterial({ color: 0xf7c948 }));
+    sailorBadge.position.set(0, 0.29, 0.31);
+    sailorCap.add(sailorTop, sailorBand, sailorVisor, sailorBadge);
+    this.hatMeshes.set('sailorCap', sailorCap);
+
+    // 9. Royal Crown (Merchant Boat exclusive)
+    const royalCrown = new THREE.Group();
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffcf40, metalness: 0.65, roughness: 0.25 });
+    const cBand = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.26, 0.14, 12), goldMat);
+    cBand.position.y = 0.27;
+    royalCrown.add(cBand);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.16, 4), goldMat);
+      spike.position.set(Math.cos(a) * 0.23, 0.4, Math.sin(a) * 0.23);
+      royalCrown.add(spike);
+    }
+    const ruby = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), new THREE.MeshStandardMaterial({ color: 0xd93b4b, emissive: 0x801824, emissiveIntensity: 0.5 }));
+    ruby.position.set(0, 0.28, 0.28);
+    royalCrown.add(ruby);
+    this.hatMeshes.set('royalCrown', royalCrown);
+
+    // 10. Mushroom Hat (Merchant Boat exclusive)
+    const mushroomHat = new THREE.Group();
+    const mCapMat = new THREE.MeshStandardMaterial({ color: 0xd94841, roughness: 0.68, flatShading: true });
+    const mCap = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), mCapMat);
+    mCap.scale.set(1.06, 0.72, 1.06);
+    mCap.position.y = 0.18;
+    mushroomHat.add(mCap);
+    for (const [sx, sy, sz] of [[0, 0.44, 0.22], [-0.24, 0.34, 0.14], [0.24, 0.34, 0.14], [-0.14, 0.36, -0.22], [0.16, 0.36, -0.2]] as const) {
+      const spot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), whiteMat);
+      spot.position.set(sx, sy, sz);
+      mushroomHat.add(spot);
+    }
+    this.hatMeshes.set('mushroomHat', mushroomHat);
+
     for (const [id, hm] of this.hatMeshes.entries()) {
       hm.visible = id === 'sunHat';
       this.headGroup.add(hm);
@@ -314,11 +418,16 @@ export class PlayerModel {
   }
 
   public applyAppearance(app: PlayerAppearance): void {
+    if (app.skinTone) this.skinMat.color.set(app.skinTone);
     this.hairMat.color.set(app.hairColor);
     this.shirtMat.color.set(app.shirtColor);
     this.overallMat.color.set(app.pantsColor);
+    const style: HairStyle = app.hairStyle ?? 'short';
+    for (const [id, hg] of this.hairStyleMeshes.entries()) {
+      hg.visible = id === style;
+    }
     for (const [id, hm] of this.hatMeshes.entries()) {
-      hm.visible = id === app.hat;
+      hm.visible = app.hat !== 'none' && id === app.hat;
     }
   }
 
@@ -382,6 +491,13 @@ export class PlayerModel {
       this.rightArm.rotation.x = -0.35;
     } else {
       this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, 0, Math.min(1, dt * 12));
+    }
+
+    // Happy hop celebrate (Character Creator & Wardrobe!)
+    if (this.celebrateTimer > 0) {
+      this.celebrateTimer = Math.max(0, this.celebrateTimer - dt);
+      const t = 1 - this.celebrateTimer / 0.55;
+      this.bodyPivot.position.y += Math.sin(t * Math.PI) * 0.28;
     }
 
     // Tool-swing squash-and-stretch

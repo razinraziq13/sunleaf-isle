@@ -12,6 +12,7 @@ export class CafeModal {
     root: HTMLElement,
     private readonly callbacks: {
       onBuySnack: (id: SnackId, eatNow: boolean) => void;
+      onPlayMatch?: () => void;
       onClose: () => void;
     },
   ) {
@@ -91,6 +92,24 @@ export class CafeModal {
         if (canAfford) this.callbacks.onBuySnack(id, false);
       });
       this.listEl.appendChild(row);
+    }
+
+    if (this.callbacks.onPlayMatch) {
+      const mRow = document.createElement('div');
+      mRow.className = 'shop-item shop-item-featured';
+      mRow.innerHTML = `
+        <div class="shop-item-icon" style="font-size:24px;">🃏</div>
+        <div class="shop-item-info">
+          <div class="shop-item-name">Play Cozy Match Mini-Game</div>
+          <div class="shop-item-desc">45s pastry & coffee memory game · Win 30–80g!</div>
+        </div>
+        <button type="button" class="btn btn-amber shop-buy-btn">Play!</button>
+      `;
+      mRow.querySelector('button')!.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.callbacks.onPlayMatch?.();
+      });
+      this.listEl.appendChild(mRow);
     }
   }
 

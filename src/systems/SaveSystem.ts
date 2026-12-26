@@ -2,6 +2,8 @@ import {
   createDefaultAppearance,
   createDefaultInventory,
   createDefaultToolTiers,
+  createDefaultV2State,
+  createDefaultV3State,
   createEmptyArtisanCounts,
   createEmptyBugCounts,
   createEmptyCropCounts,
@@ -26,11 +28,15 @@ import {
   type FishType,
   type ForageSaveState,
   type GridCoord,
+  type HairStyle,
   type HatId,
+  type HybridFlowerKind,
   type IndoorFurnitureId,
   type InventoryState,
+  type IslandArchetype,
   type MachineKind,
   type MailLetter,
+  type MapSize,
   type NpcId,
   type OreId,
   type PlacedDecor,
@@ -41,6 +47,8 @@ import {
   type SeasonId,
   type SnackId,
   type ToolTiers,
+  type V2SaveState,
+  type V3SaveState,
   type WeatherType,
 } from '../types';
 
@@ -48,7 +56,7 @@ const SAVE_KEY = 'cozy_isle_save_v1';
 
 const VALID_SEASONS: SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
 const VALID_WEATHERS: WeatherType[] = ['sunny', 'cloudy', 'rainy'];
-const VALID_INDOOR_IDS: IndoorFurnitureId[] = ['rug', 'table', 'bookshelf', 'pottedPlant', 'floorLamp', 'fireplace'];
+const VALID_INDOOR_IDS: IndoorFurnitureId[] = ['rug', 'table', 'bookshelf', 'pottedPlant', 'floorLamp', 'fireplace', 'welcomeWreath', 'celestialLamp', 'starryRug'];
 const VALID_MACHINES: MachineKind[] = ['copperSprinkler', 'ironSprinkler', 'beeHouse', 'mayoMaker', 'preservesJar', 'cheesePress'];
 
 function deriveSeason(day: number): SeasonId {
@@ -216,15 +224,11 @@ export function migrateLegacy(): void {
   }
   if (raw === null) return;
   if (!parseSave(raw)) throw Error('Your older save could not be read. It was left untouched.');
-  try {
-    const key = slotKey(1);
-    if (localStorage.getItem(key) === null) localStorage.setItem(key, raw);
-    if (localStorage.getItem(key) !== raw) throw Error('Slot 1 is occupied. Your older save has been kept separately.');
-    localStorage.removeItem(SAVE_KEY);
-    listSlots();
-  } catch (err) {
-    if (err instanceof Error && err.message.includes('Slot 1 is occupied')) throw err;
-  }
+  const key = slotKey(1);
+  if (localStorage.getItem(key) === null) localStorage.setItem(key, raw);
+  if (localStorage.getItem(key) !== raw) throw Error('Slot 1 is occupied. Your older save has been kept separately.');
+  localStorage.removeItem(SAVE_KEY);
+  listSlots();
 }
 
 // Compare with the exact file the player opened, including before deletion or replacement.
@@ -245,6 +249,27 @@ export function writeSlot(file: SlotFile, data: FarmSave | null): boolean {
     } catch { /* The next slot listing repairs this optional cache. */ }
     return true;
   } catch { return false; }
+}
+
+export function encodeSaveCode(raw: string): string {
+  const bytes = new TextEncoder().encode(raw);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return 'SUNLEAF1:' + btoa(binary);
+}
+
+export function decodeSaveCode(code: string): FarmSave | undefined {
+  try {
+    const trimmed = code.trim();
+    if (!trimmed.startsWith('SUNLEAF1:')) return parseSave(trimmed);
+    const binary = atob(trimmed.slice('SUNLEAF1:'.length));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const json = new TextDecoder().decode(bytes);
+    return parseSave(json);
+  } catch {
+    return undefined;
+  }
 }
 
 export function parseSave(raw: string): FarmSave | undefined {
@@ -333,11 +358,14 @@ export function parseSave(raw: string): FarmSave | undefined {
 
     const rawApp = parsed.appearance as Partial<PlayerAppearance> | undefined;
     const defApp = createDefaultAppearance();
-    for (const color of [rawApp?.hairColor, rawApp?.shirtColor, rawApp?.pantsColor]) {
+    for (const color of [rawApp?.skinTone, rawApp?.hairColor, rawApp?.shirtColor, rawApp?.pantsColor]) {
       if (color != null && !/^#[0-9a-f]{6}$/i.test(color)) return undefined;
     }
-    const validHats: HatId[] = ['sunHat', 'strawHat', 'frogHood', 'flowerCrown', 'explorerHat', 'pumpkinBeret', 'cozyBeanie'];
+    const validHairStyles: HairStyle[] = ['short', 'bob', 'ponytail', 'curly'];
+    const validHats: HatId[] = ['none', 'sunHat', 'strawHat', 'frogHood', 'flowerCrown', 'explorerHat', 'pumpkinBeret', 'cozyBeanie', 'sailorCap', 'royalCrown', 'mushroomHat'];
     const appearance: PlayerAppearance = {
+      skinTone: typeof rawApp?.skinTone === 'string' ? rawApp.skinTone : defApp.skinTone,
+      hairStyle: validHairStyles.includes(rawApp?.hairStyle as HairStyle) ? (rawApp!.hairStyle as HairStyle) : defApp.hairStyle,
       hairColor: typeof rawApp?.hairColor === 'string' ? rawApp.hairColor : defApp.hairColor,
       shirtColor: typeof rawApp?.shirtColor === 'string' ? rawApp.shirtColor : defApp.shirtColor,
       pantsColor: typeof rawApp?.pantsColor === 'string' ? rawApp.pantsColor : defApp.pantsColor,
@@ -403,6 +431,9 @@ export function parseSave(raw: string): FarmSave | undefined {
         milo: typeof friendshipRaw?.milo === 'number' ? friendshipRaw.milo : 0,
         pip: typeof friendshipRaw?.pip === 'number' ? friendshipRaw.pip : 0,
         luna: typeof friendshipRaw?.luna === 'number' ? friendshipRaw.luna : 0,
+        hana: typeof friendshipRaw?.hana === 'number' ? friendshipRaw.hana : 0,
+        idris: typeof friendshipRaw?.idris === 'number' ? friendshipRaw.idris : 0,
+        flora: typeof friendshipRaw?.flora === 'number' ? friendshipRaw.flora : 0,
       },
       dailyQuests: (parsed.dailyQuests && typeof parsed.dailyQuests === 'object'
         ? parsed.dailyQuests
@@ -421,6 +452,94 @@ export function parseSave(raw: string): FarmSave | undefined {
           ? (parsed.forageState as ForageSaveState)
           : null,
       playerPos,
+      ...(parsed.v2 && typeof parsed.v2 === 'object'
+        ? {
+            v2: (() => {
+              const r = parsed.v2 as Partial<V2SaveState>;
+              const def = createDefaultV2State();
+              return {
+                lighthouseBuilt: r.lighthouseBuilt === true,
+                windmillBuilt: r.windmillBuilt === true,
+                windmillCrop: typeof r.windmillCrop === 'string' ? (r.windmillCrop as CropType) : null,
+                windmillReady: r.windmillReady === true,
+                completedBundles: Array.isArray(r.completedBundles)
+                  ? r.completedBundles.filter((s): s is SeasonId => VALID_SEASONS.includes(s as SeasonId))
+                  : [],
+                heartEventsClaimed: Array.isArray(r.heartEventsClaimed)
+                  ? r.heartEventsClaimed.filter((s): s is string => typeof s === 'string')
+                  : [],
+                puppyName: typeof r.puppyName === 'string' && r.puppyName.trim() ? r.puppyName.trim().slice(0, 16) : def.puppyName,
+                catAdopted: r.catAdopted === true,
+                catName: typeof r.catName === 'string' && r.catName.trim() ? r.catName.trim().slice(0, 16) : def.catName,
+                petHearts: typeof r.petHearts === 'number' && Number.isFinite(r.petHearts) ? Math.max(0, Math.min(5, Math.floor(r.petHearts))) : 0,
+                starCropBonusCoins: typeof r.starCropBonusCoins === 'number' && Number.isFinite(r.starCropBonusCoins) ? Math.max(0, Math.floor(r.starCropBonusCoins)) : 0,
+                mapSize: (r.mapSize === 224 || r.mapSize === 300 ? r.mapSize : 128) as MapSize,
+                archetype: (r.archetype === 'archipelago' || r.archetype === 'highland' || r.archetype === 'riverlands' ? r.archetype : 'classic') as IslandArchetype,
+                ducksOwned: typeof r.ducksOwned === 'number' && Number.isFinite(r.ducksOwned) ? Math.max(0, Math.min(6, Math.floor(r.ducksOwned))) : 0,
+                bunniesOwned: typeof r.bunniesOwned === 'number' && Number.isFinite(r.bunniesOwned) ? Math.max(0, Math.min(6, Math.floor(r.bunniesOwned))) : 0,
+                goatsOwned: typeof r.goatsOwned === 'number' && Number.isFinite(r.goatsOwned) ? Math.max(0, Math.min(6, Math.floor(r.goatsOwned))) : 0,
+                pigsOwned: typeof r.pigsOwned === 'number' && Number.isFinite(r.pigsOwned) ? Math.max(0, Math.min(6, Math.floor(r.pigsOwned))) : 0,
+                treasureDetectorOwned: r.treasureDetectorOwned === true,
+                photoAlbum: Array.isArray(r.photoAlbum) ? r.photoAlbum.filter((s): s is string => typeof s === 'string') : [],
+                hybridFlowers: Array.isArray(r.hybridFlowers)
+                  ? r.hybridFlowers.filter(
+                      (hf): hf is { gx: number; gz: number; kind: HybridFlowerKind } =>
+                        !!hf && Number.isInteger(hf.gx) && Number.isInteger(hf.gz) && ['blueRose', 'goldTulip', 'sunsetLily'].includes(hf.kind),
+                    )
+                  : [],
+                marshmallowBuff: r.marshmallowBuff === true,
+                stoneSkippedDay: typeof r.stoneSkippedDay === 'number' && Number.isFinite(r.stoneSkippedDay) ? Math.max(0, Math.floor(r.stoneSkippedDay)) : 0,
+              };
+            })(),
+          }
+        : {}),
+      ...(parsed.v3 && typeof parsed.v3 === 'object'
+        ? {
+            v3: (() => {
+              const r = parsed.v3 as Partial<V3SaveState>;
+              const def = createDefaultV3State(false);
+              const cl = r.checklist ?? def.checklist;
+              const st = r.stats ?? def.stats;
+              const pt = r.cottagePaint ?? def.cottagePaint;
+              const hexOk = (s: unknown, fb: string) => (typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s) ? s : fb);
+              const tier = r.cottageTier === 2 || r.cottageTier === 3 ? r.cottageTier : 1;
+              return {
+                introSeen: r.introSeen !== false,
+                checklist: {
+                  tilled: cl.tilled === true,
+                  plantedWatered: cl.plantedWatered === true,
+                  talkedNpc: cl.talkedNpc === true,
+                  caughtFish: cl.caughtFish === true,
+                  slept: cl.slept === true,
+                  dismissed: cl.dismissed === true,
+                  wreathRewarded: cl.wreathRewarded === true,
+                },
+                cottageTier: tier,
+                cottagePaint: {
+                  roofColor: hexOk(pt.roofColor, def.cottagePaint.roofColor),
+                  wallColor: hexOk(pt.wallColor, def.cottagePaint.wallColor),
+                },
+                kalimbaOwned: r.kalimbaOwned === true,
+                kalimbaGiftedDay: typeof r.kalimbaGiftedDay === 'number' && Number.isFinite(r.kalimbaGiftedDay) ? Math.floor(r.kalimbaGiftedDay) : 0,
+                cafeMatchDay: typeof r.cafeMatchDay === 'number' && Number.isFinite(r.cafeMatchDay) ? Math.floor(r.cafeMatchDay) : 0,
+                achievements: Array.isArray(r.achievements) ? r.achievements.filter((s): s is string => typeof s === 'string') : [],
+                activeTitle: typeof r.activeTitle === 'string' && r.activeTitle.trim() ? r.activeTitle.trim().slice(0, 32) : def.activeTitle,
+                stats: {
+                  cropsHarvested: typeof st.cropsHarvested === 'number' && Number.isFinite(st.cropsHarvested) ? Math.max(0, Math.floor(st.cropsHarvested)) : 0,
+                  fishCaught: typeof st.fishCaught === 'number' && Number.isFinite(st.fishCaught) ? Math.max(0, Math.floor(st.fishCaught)) : 0,
+                  dishesCooked: typeof st.dishesCooked === 'number' && Number.isFinite(st.dishesCooked) ? Math.max(0, Math.floor(st.dishesCooked)) : 0,
+                  photosTaken: typeof st.photosTaken === 'number' && Number.isFinite(st.photosTaken) ? Math.max(0, Math.floor(st.photosTaken)) : 0,
+                  bugsCaught: typeof st.bugsCaught === 'number' && Number.isFinite(st.bugsCaught) ? Math.max(0, Math.floor(st.bugsCaught)) : 0,
+                },
+                scrapbookPhotos: Array.isArray(r.scrapbookPhotos)
+                  ? r.scrapbookPhotos
+                      .filter((p) => p && typeof p.id === 'string' && typeof p.label === 'string' && typeof p.dataUrl === 'string' && p.dataUrl.startsWith('data:image/'))
+                      .slice(0, 6)
+                  : [],
+              };
+            })(),
+          }
+        : {}),
     };
     return state;
   } catch {

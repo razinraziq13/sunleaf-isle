@@ -10,6 +10,7 @@ import {
   createDefaultAppearance,
   createDefaultInventory,
   createDefaultToolTiers,
+  createDefaultV3State,
   createEmptyArtisanCounts,
   createEmptyBugCounts,
   createEmptyCropCounts,
@@ -25,8 +26,11 @@ import {
   type DecorKind,
   type FastTravelId,
   type HatId,
+  type HybridFlowerKind,
   type InventoryState,
+  type IslandArchetype,
   type MachineKind,
+  type MapSize,
   type NpcId,
   type PlayerAppearance,
   type SeasonId,
@@ -55,7 +59,18 @@ import { AutomationSystem } from './systems/AutomationSystem';
 import { MiningSystem } from './systems/MiningSystem';
 import { MailboxSystem } from './systems/MailboxSystem';
 import { FestivalSystem } from './systems/FestivalSystem';
-import { ZoneSystem } from './systems/ZoneSystem';
+import type { CharacterPreview } from './player/CharacterPreview';
+import { setActiveZones, ZoneSystem } from './systems/ZoneSystem';
+import { IntroSystem } from './systems/IntroSystem';
+import { StarterChecklist } from './ui/StarterChecklist';
+import { MerchantBoat } from './world/MerchantBoat';
+import { MerchantModal } from './ui/MerchantModal';
+import { InstrumentSystem } from './systems/InstrumentSystem';
+import { KalimbaBar } from './ui/KalimbaBar';
+import { CafeGameModal } from './ui/CafeGameModal';
+import { AchievementSystem } from './systems/AchievementSystem';
+import { GamepadController } from './core/GamepadController';
+import type { V3SaveState } from './types';
 import { DayCycleSystem } from './systems/DayCycleSystem';
 import { ParticleSystem } from './systems/ParticleSystem';
 import { FishingSystem } from './systems/FishingSystem';
@@ -108,12 +123,20 @@ import { WardrobeModal } from './ui/WardrobeModal';
 import { MailboxModal } from './ui/MailboxModal';
 import { FestivalModal } from './ui/FestivalModal';
 import { LibraryModal } from './ui/LibraryModal';
+import { CommunityBoardModal } from './ui/CommunityBoardModal';
+import { PetModal } from './ui/PetModal';
+import { PhotoMode } from './ui/PhotoMode';
+import { CommunityProjectSystem, COMMUNITY_BUNDLES, LIGHTHOUSE_COST, WINDMILL_COST } from './systems/CommunityProjectSystem';
+import { SkyIsletScene } from './world/SkyIsletScene';
+import { TownInteriorScene, type TownInteriorKind } from './world/TownInteriorScene';
+import { ALL_NPC_IDS, HEART_EVENT_REWARDS } from './systems/QuestSystem';
 import { ZoneBanner } from './ui/ZoneBanner';
 import { TouchControls, type SmartContextMode } from './ui/TouchControls';
 
 export function createGame(
   renderer: THREE.WebGLRenderer, audio: AudioSystem, file: SlotFile, setup: NewFarm | undefined,
   settings: Settings, change: (next: Settings) => boolean, pause: () => void, lifetime: AbortController,
+  characterPreview?: CharacterPreview,
 ) {
   const signal = lifetime.signal;
   let paused = false;
@@ -158,8 +181,21 @@ export function createGame(
   reefGroup.visible = false;
   scene.add(reefGroup);
 
+  const skyIsletScene = new SkyIsletScene();
+  const skyIsletGroup = skyIsletScene.group;
+  skyIsletGroup.visible = false;
+  scene.add(skyIsletGroup);
+
+  const townInteriorScene = new TownInteriorScene();
+  const townInteriorGroup = townInteriorScene.group;
+  townInteriorGroup.visible = false;
+  scene.add(townInteriorGroup);
+
   // --- Build Outdoor World ---
-  const layout = generateIsland();
+  const worldSize: MapSize = setup?.mapSize ?? saved?.v2?.mapSize ?? 128;
+  const worldArchetype: IslandArchetype = setup?.archetype ?? saved?.v2?.archetype ?? 'classic';
+  const layout = generateIsland(worldSize, worldArchetype);
+  setActiveZones(layout.zones);
   const terrain = new TerrainGrid(layout.grid);
   outdoorGroup.add(terrain.group);
 
@@ -179,6 +215,18 @@ export function createGame(
 
   const festival = new FestivalSystem(terrain);
   outdoorGroup.add(festival.group);
+
+  const communityProjects = new CommunityProjectSystem(terrain);
+  outdoorGroup.add(communityProjects.group);
+
+  const merchantBoat = new MerchantBoat(terrain, layout.pierRect);
+  outdoorGroup.add(merchantBoat.group);
+
+  const introSystem = new IntroSystem(uiRoot);
+  outdoorGroup.add(introSystem.group);
+
+  const instrument = new InstrumentSystem(audio);
+  const gamepad = new GamepadController();
 
   const zoneSystem = new ZoneSystem();
   const zoneBanner = new ZoneBanner(uiRoot);
@@ -210,31 +258,6 @@ export function createGame(
 
   const npcs = new NpcManager(terrain, props, farming, camera, floatingLayer, layout.npcHomes);
   npcs.spawnExtraTownsfolk(floatingLayer, [
-    {
-      id: 'hana',
-      label: 'Ms. Hana',
-      homeTile: { gx: 69, gz: 49 },
-      wanderRadius: 3,
-      emotes: ['📖', '✨', '♪'],
-      palette: { skin: 0xfadcc2, hair: 0x4b3528, shirt: 0xfff8ec, outfit: 0xc95f55, shoe: 0x5c3c24, hatMain: 0xf5d6a3, hatAccent: 0xc95f55 },
-    },
-    {
-      id: 'idris',
-      label: 'Mr. Idris',
-      homeTile: { gx: 75, gz: 50 },
-      wanderRadius: 2,
-      emotes: ['📚', '☕', '✨'],
-      palette: { skin: 0xe6b995, hair: 0x3b3532, shirt: 0xf2ebe0, outfit: 0x3f706f, shoe: 0x4a3525, hatMain: 0x4a5568, hatAccent: 0xebd089 },
-    },
-    {
-      id: 'flora',
-      label: 'Flora',
-      homeTile: layout.floraNpcTile,
-      wanderRadius: 0,
-      stationary: true,
-      emotes: ['🌸', '♥', '✨'],
-      palette: { skin: 0xffe0c8, hair: 0xa8643a, shirt: 0xfffbe6, outfit: 0xf2c94c, shoe: 0x7a5132, hatMain: 0xffa8c2, hatAccent: 0xfff6e0 },
-    },
     {
       id: 'tobi',
       label: 'Tobi',
@@ -302,20 +325,69 @@ export function createGame(
   let weather: WeatherType = 'sunny';
   let tomorrowWeather: WeatherType = weatherSystem.rollMorningWeather();
   const discoveredJournal = new Set<string>();
-  let sceneMode: 'outdoor' | 'interior' | 'cave' | 'museum' | 'reef' = 'outdoor';
+  let sceneMode: 'outdoor' | 'interior' | 'cave' | 'museum' | 'reef' | 'library' | 'school' | 'bakery' | 'skyIslet' = 'outdoor';
+  const heartEventsClaimed = new Set<string>(saved?.v2?.heartEventsClaimed ?? []);
+  let puppyName = saved?.v2?.puppyName ?? 'Mochi';
+  let catAdopted = saved?.v2?.catAdopted ?? false;
+  let catName = saved?.v2?.catName ?? 'Pippin';
+  let petHearts = saved?.v2?.petHearts ?? 0;
+  let starCropBonusCoins = saved?.v2?.starCropBonusCoins ?? 0;
+  let ducksOwned = saved?.v2?.ducksOwned ?? 0;
+  let bunniesOwned = saved?.v2?.bunniesOwned ?? 0;
+  let goatsOwned = saved?.v2?.goatsOwned ?? 0;
+  let pigsOwned = saved?.v2?.pigsOwned ?? 0;
+  let treasureDetectorOwned = saved?.v2?.treasureDetectorOwned ?? false;
+  const photoAlbum = new Set<string>(saved?.v2?.photoAlbum ?? []);
+  const hybridFlowers: { gx: number; gz: number; kind: HybridFlowerKind }[] = saved?.v2?.hybridFlowers ? [...saved.v2.hybridFlowers] : [];
+  let marshmallowBuff = saved?.v2?.marshmallowBuff ?? false;
+  let stoneSkippedDay = saved?.v2?.stoneSkippedDay ?? 0;
+  const v3: V3SaveState = saved?.v3
+    ? {
+        ...saved.v3,
+        checklist: { ...saved.v3.checklist },
+        cottagePaint: { ...saved.v3.cottagePaint },
+        stats: { ...saved.v3.stats },
+        scrapbookPhotos: [...saved.v3.scrapbookPhotos],
+      }
+    : createDefaultV3State(Boolean(setup));
+  const achievements = new AchievementSystem(v3.achievements);
+  props.setCottageTier(v3.cottageTier);
+  props.setCottagePaint(v3.cottagePaint.roofColor, v3.cottagePaint.wallColor);
+  interiorRoom.setTier(v3.cottageTier);
+  let scooterActive = false;
+  let detectorPingTimer = 0;
+  const buriedTreasures: { gx: number; gz: number; found: boolean }[] = [];
+  const spawnDailyTreasures = () => {
+    buriedTreasures.length = 0;
+    const off = Math.floor((worldSize - 128) / 2);
+    const spots: [number, number][] = [
+      [33 + off, 95 + off], [71 + off, 97 + off], [31 + off, 27 + off], [45 + off, 25 + off], [98 + off, 62 + off],
+    ];
+    for (let i = 0; i < 3; i++) {
+      const [gx, gz] = spots[(day + i * 2) % spots.length];
+      buriedTreasures.push({ gx, gz, found: false });
+    }
+  };
+  spawnDailyTreasures();
+  if (saved?.v2) {
+    communityProjects.lighthouseBuilt = saved.v2.lighthouseBuilt;
+    communityProjects.windmillBuilt = saved.v2.windmillBuilt;
+    communityProjects.windmillCrop = saved.v2.windmillCrop;
+    communityProjects.windmillReady = saved.v2.windmillReady;
+    for (const b of saved.v2.completedBundles) communityProjects.completedBundles.add(b);
+  }
+  communityProjects.applyVisibility();
+  const updateMoveMultiplier = () => {
+    const base = communityProjects.hasSwiftBoots() ? 1.92 : 1.6;
+    controller.sprintMultiplier = scooterActive && worldSize > 128 && sceneMode === 'outdoor' ? base * 1.35 : base;
+  };
+  updateMoveMultiplier();
+  pet.setCatAdopted(catAdopted);
   let isTransitioning = false;
   let outdoorSavedPos = { wx: controller.position.x, wz: controller.position.z };
   let outdoorSavedYaw = 0;
   let savedFog: THREE.Fog | THREE.FogExp2 | null = null;
   let savedBg: THREE.Color | THREE.Texture | THREE.CubeTexture | null = null;
-
-  const TOWN_TIPS = [
-    'Tip: Shake fruit trees ([E]) every 2 days for fresh apples & oranges!',
-    'Tip: Hoe glowing star cracks in the ground for fossils, shells, or coins.',
-    'Tip: Milo & Luna love gathering around the warm Plaza Campfire at Twilight.',
-    'Tip: Cook crops & fish at the Plaza Cooking Pot for big coin payouts!',
-    'Tip: Check the sandy southern beach every morning for a Message-in-a-Bottle.',
-  ];
 
   function discoverItem(key: string, displayName: string): void {
     if (discoveredJournal.has(key)) return;
@@ -380,6 +452,34 @@ export function createGame(
       discoveredJournal: Array.from(discoveredJournal),
       forageState: forage.serialize(),
       playerPos: posToSave,
+      v2: {
+        lighthouseBuilt: communityProjects.lighthouseBuilt,
+        windmillBuilt: communityProjects.windmillBuilt,
+        windmillCrop: communityProjects.windmillCrop,
+        windmillReady: communityProjects.windmillReady,
+        completedBundles: Array.from(communityProjects.completedBundles),
+        heartEventsClaimed: Array.from(heartEventsClaimed),
+        puppyName,
+        catAdopted,
+        catName,
+        petHearts,
+        starCropBonusCoins,
+        mapSize: worldSize,
+        archetype: worldArchetype,
+        ducksOwned,
+        bunniesOwned,
+        goatsOwned,
+        pigsOwned,
+        treasureDetectorOwned,
+        photoAlbum: Array.from(photoAlbum),
+        hybridFlowers,
+        marshmallowBuff,
+        stoneSkippedDay,
+      },
+      v3: {
+        ...v3,
+        achievements: achievements.serialize(),
+      },
     };
     saveWarning.hidden = writeSlot(file, state);
     return saveWarning.hidden;
@@ -421,10 +521,13 @@ export function createGame(
     }
     if (coopBuilt) {
       chickenCoop.build(saved.coopEggs);
+      chickenCoop.addExtraSpecies(ducksOwned, bunniesOwned);
     }
     if (barnBuilt) {
       cozyBarn.build(saved.livestockCollectedToday);
+      cozyBarn.addExtraLivestock(goatsOwned, pigsOwned);
     }
+    for (const k of photoAlbum) discoveredJournal.add(`photo:${k}`);
     automation.loadFromSave(saved.placedMachines);
     forage.loadFromSave(saved.forageState, day);
 
@@ -621,6 +724,132 @@ export function createGame(
     await wait(120);
     sceneFadeEl.classList.remove('active');
     await wait(350);
+    isTransitioning = false;
+  }
+
+  async function enterTownInterior(kind: TownInteriorKind): Promise<void> {
+    if (sceneMode !== 'outdoor' || isTransitioning) return;
+    isTransitioning = true;
+    audio.playDoor();
+    controller.clearKeys();
+    fishing.cancel();
+    outdoorSavedPos = { wx: controller.position.x, wz: controller.position.z };
+    outdoorSavedYaw = controller.getCameraYaw();
+    savedFog = scene.fog as THREE.Fog | THREE.FogExp2 | null;
+    savedBg = scene.background;
+    sceneFadeEl.classList.add('active');
+    await wait(300);
+
+    sceneMode = kind;
+    outdoorGroup.visible = false;
+    caveGroup.visible = false;
+    interiorGroup.visible = false;
+    museumGroup.visible = false;
+    reefGroup.visible = false;
+    skyIsletGroup.visible = false;
+    townInteriorScene.setKind(kind);
+    townInteriorGroup.visible = true;
+    selector.group.visible = false;
+    npcs.hideAllBubbles();
+    pet.hideBubble();
+    automation.hideAllBubbles();
+    dayCycle.setOutdoorLightsEnabled(false);
+    scene.fog = null;
+    scene.background = new THREE.Color(kind === 'library' ? 0x2c241d : kind === 'school' ? 0x3b3025 : 0x3a2626);
+    controller.customWalkableCheck = (wx, wz) => townInteriorScene.isWalkable(wx, wz);
+    controller.customWorldToGrid = (wx, wz) => ({ gx: Math.round(wx + 5), gz: Math.round(wz + 5) });
+    controller.setPosition(0, 3.2, true);
+    controller.facingAngle = Math.PI;
+    refreshUI();
+    await wait(100);
+    sceneFadeEl.classList.remove('active');
+    await wait(250);
+    isTransitioning = false;
+  }
+
+  async function exitTownInterior(): Promise<void> {
+    if ((sceneMode !== 'library' && sceneMode !== 'school' && sceneMode !== 'bakery') || isTransitioning) return;
+    isTransitioning = true;
+    audio.playDoor();
+    controller.clearKeys();
+    sceneFadeEl.classList.add('active');
+    await wait(300);
+
+    sceneMode = 'outdoor';
+    townInteriorGroup.visible = false;
+    outdoorGroup.visible = true;
+    dayCycle.setOutdoorLightsEnabled(true);
+    scene.fog = savedFog;
+    scene.background = savedBg;
+    controller.customWalkableCheck = null;
+    controller.customWorldToGrid = null;
+    controller.setPosition(outdoorSavedPos.wx, outdoorSavedPos.wz, true);
+    controller.setCameraYaw(outdoorSavedYaw);
+    controller.facingAngle = 0;
+    refreshUI();
+    await wait(100);
+    sceneFadeEl.classList.remove('active');
+    await wait(250);
+    isTransitioning = false;
+  }
+
+  async function enterSkyIslet(): Promise<void> {
+    if (sceneMode !== 'outdoor' || isTransitioning) return;
+    isTransitioning = true;
+    audio.playZoneChime();
+    controller.clearKeys();
+    fishing.cancel();
+    outdoorSavedPos = { wx: controller.position.x, wz: controller.position.z };
+    outdoorSavedYaw = controller.getCameraYaw();
+    savedFog = scene.fog as THREE.Fog | THREE.FogExp2 | null;
+    savedBg = scene.background;
+    sceneFadeEl.classList.add('active');
+    await wait(350);
+
+    sceneMode = 'skyIslet';
+    outdoorGroup.visible = false;
+    skyIsletGroup.visible = true;
+    selector.group.visible = false;
+    npcs.hideAllBubbles();
+    pet.hideBubble();
+    automation.hideAllBubbles();
+    dayCycle.setOutdoorLightsEnabled(false);
+    scene.fog = null;
+    scene.background = new THREE.Color(0x93d4fa);
+    controller.customWalkableCheck = (wx, wz) => skyIsletScene.isWalkable(wx, wz);
+    controller.customWorldToGrid = (wx, wz) => ({ gx: Math.round(wx + 6), gz: Math.round(wz + 6) });
+    controller.setPosition(0, 3.6, true);
+    controller.facingAngle = Math.PI;
+    refreshUI();
+    hud.showToast('Welcome to Sky Cloud Islet! Gather glowing Starflowers!', 2800);
+    await wait(120);
+    sceneFadeEl.classList.remove('active');
+    await wait(300);
+    isTransitioning = false;
+  }
+
+  async function exitSkyIslet(): Promise<void> {
+    if (sceneMode !== 'skyIslet' || isTransitioning) return;
+    isTransitioning = true;
+    audio.playZoneChime();
+    controller.clearKeys();
+    sceneFadeEl.classList.add('active');
+    await wait(350);
+
+    sceneMode = 'outdoor';
+    skyIsletGroup.visible = false;
+    outdoorGroup.visible = true;
+    dayCycle.setOutdoorLightsEnabled(true);
+    scene.fog = savedFog;
+    scene.background = savedBg;
+    controller.customWalkableCheck = null;
+    controller.customWorldToGrid = null;
+    controller.setPosition(outdoorSavedPos.wx, outdoorSavedPos.wz, true);
+    controller.setCameraYaw(outdoorSavedYaw);
+    refreshUI();
+    await wait(120);
+    sceneFadeEl.classList.remove('active');
+    await wait(300);
     isTransitioning = false;
   }
 
@@ -887,6 +1116,8 @@ export function createGame(
       },
       { id: 'festival', open: festivalModal.isOpen, close: () => festivalModal.close() },
       { id: 'library', open: libraryModal.isOpen, close: () => libraryModal.close() },
+      { id: 'community', open: communityBoardModal.isOpen, close: () => communityBoardModal.close() },
+      { id: 'pet', open: petModal.isOpen, close: () => petModal.close() },
       { id: 'minimap', open: minimap.isExpandedOverlay, close: () => minimap.toggleOverlay() },
       { id: 'dialogue', open: dialogueModal.isOpen, close: () => { dialogueModal.close(); npcs.stopTalking(); } },
       { id: 'sleep', open: sleepModal.isOpen, close: () => sleepModal.close() },
@@ -932,7 +1163,32 @@ export function createGame(
     noteModal.close();
     npcs.stopTalking();
     audio.playUiClick();
-    journalModal.open(discoveredJournal);
+    const closestFriend = (() => {
+      let bestName = 'None';
+      let bestVal = 0;
+      for (const id of ALL_NPC_IDS) {
+        const v = quests.friendship[id] ?? 0;
+        if (v > bestVal) { bestVal = v; bestName = id.charAt(0).toUpperCase() + id.slice(1); }
+      }
+      return bestName;
+    })();
+    journalModal.open(discoveredJournal, {
+      unlocked: achievements.unlocked,
+      unlockedTitles: achievements.getUnlockedTitles(),
+      activeTitle: v3.activeTitle,
+      day,
+      cropsHarvested: v3.stats.cropsHarvested,
+      fishCaught: v3.stats.fishCaught,
+      dishesCooked: v3.stats.dishesCooked,
+      bugsCaught: v3.stats.bugsCaught,
+      closestFriend,
+      photos: v3.scrapbookPhotos,
+      onSelectTitle: (title) => {
+        v3.activeTitle = title;
+        audio.playUiClick();
+        persistState();
+      },
+    });
   }
 
   function openBackpack(): void {
@@ -1020,6 +1276,10 @@ export function createGame(
         audio.playUiClick();
       }
     },
+    onTogglePhoto: () => {
+      if (isAnyModalOpen() || isTransitioning) return;
+      photoMode.toggle();
+    },
     onToggleMute: () => {
       const muted = !settings.muted;
       if (!change({ ...settings, muted })) {
@@ -1040,11 +1300,250 @@ export function createGame(
       else if (sceneMode === 'museum') void exitMuseum();
       else if (sceneMode === 'cave') void exitCave();
       else if (sceneMode === 'reef') void returnFromReef();
+      else if (sceneMode === 'skyIslet') void exitSkyIslet();
+      else if (sceneMode === 'library' || sceneMode === 'school' || sceneMode === 'bakery') void exitTownInterior();
     },
     onPause: () => { if (!isAnyModalOpen()) pause(); },
   });
 
+  const starterChecklist = new StarterChecklist(uiRoot, () => {
+    v3.checklist.dismissed = true;
+    persistState();
+  });
+  const unlockAchievement = (id: string) => {
+    const def = achievements.unlock(id);
+    if (def) {
+      v3.achievements = achievements.serialize();
+      audio.playQuestComplete();
+      hud.showToast(`🏆 Achievement: ${def.name} (Title: ${def.titleReward})`, 3800);
+    }
+  };
+  const checkStarterStep = (step: 'tilled' | 'plantedWatered' | 'talkedNpc' | 'caughtFish' | 'slept') => {
+    if (v3.checklist[step]) return;
+    v3.checklist[step] = true;
+    coins += 25;
+    audio.playCoin();
+    const cl = v3.checklist;
+    if (cl.tilled && cl.plantedWatered && cl.talkedNpc && cl.caughtFish && cl.slept && !cl.wreathRewarded) {
+      cl.wreathRewarded = true;
+      inventory.indoor.welcomeWreath = (inventory.indoor.welcomeWreath ?? 0) + 1;
+      unlockAchievement('checklist_done');
+      hud.showToast('🎉 Starter Goals complete! Received Welcome Wreath decor!', 4200);
+    }
+    starterChecklist.render(v3.checklist);
+    refreshUI();
+    persistState();
+  };
+  const kalimbaBar = new KalimbaBar(
+    uiRoot,
+    (noteIdx) => {
+      const played = instrument.playNote(noteIdx);
+      if (!played) return;
+      unlockAchievement('kalimba_player');
+      particles.spawnFloatingText(controller.position.clone().add(new THREE.Vector3(0, 1.5, 0)), '♪', '#e59d4c');
+      if (v3.kalimbaGiftedDay !== day) {
+        const nearNpc = npcs.getNearestInteractableNpc(controller.position);
+        if (nearNpc) {
+          v3.kalimbaGiftedDay = day;
+          quests.friendship[nearNpc] = Math.min(5, (quests.friendship[nearNpc] ?? 0) + 1);
+          particles.spawnHearts(controller.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
+          hud.showToast(`🎶 ${nearNpc.charAt(0).toUpperCase() + nearNpc.slice(1)} loved your kalimba tune! +1 ♥`, 2800);
+          persistState();
+        }
+      }
+    },
+    () => audio.playUiClick(),
+  );
+  const merchantModal = new MerchantModal(uiRoot, {
+    onBuy: (item) => {
+      if (coins < item.price) return;
+      coins -= item.price;
+      unlockAchievement('merchant_fan');
+      if (item.kind === 'seed' && item.refId) {
+        const cid = item.refId as CropType;
+        inventory.seeds[cid] = (inventory.seeds[cid] ?? 0) + (item.qty ?? 1);
+      } else if (item.kind === 'indoor' && item.refId) {
+        const fid = item.refId as keyof typeof inventory.indoor;
+        inventory.indoor[fid] = (inventory.indoor[fid] ?? 0) + (item.qty ?? 1);
+      } else if (item.kind === 'hat' && item.refId) {
+        unlockedHats.add(item.refId as HatId);
+      } else if (item.kind === 'treat') {
+        inventory.snacks.petTreat = (inventory.snacks.petTreat ?? 0) + (item.qty ?? 3);
+      } else if (item.kind === 'crate') {
+        const roll = Math.random();
+        if (roll < 0.35) {
+          inventory.indoor.starryRug = (inventory.indoor.starryRug ?? 0) + 1;
+          hud.showToast('🎁 Mystery Crate: Starry Velvet Rug!', 3200);
+        } else if (roll < 0.7) {
+          inventory.curiosities.ancientRelic = (inventory.curiosities.ancientRelic ?? 0) + 1;
+          hud.showToast('🎁 Mystery Crate: Ancient Relic!', 3200);
+        } else {
+          inventory.ores.emerald = (inventory.ores.emerald ?? 0) + 2;
+          hud.showToast('🎁 Mystery Crate: 2× Emerald!', 3200);
+        }
+      }
+      audio.playCoin();
+      merchantModal.render(day, coins, unlockedHats);
+      refreshUI();
+      persistState();
+    },
+    onClose: () => audio.playUiClick(),
+  });
+  const cafeGameModal = new CafeGameModal(
+    uiRoot,
+    (earned) => {
+      coins += earned;
+      unlockAchievement('cafe_champ');
+      if (v3.cafeMatchDay !== day) {
+        v3.cafeMatchDay = day;
+        quests.friendship.pip = Math.min(5, (quests.friendship.pip ?? 0) + 1);
+      }
+      audio.playQuestComplete();
+      hud.showToast(`☕ Cozy Match cleared! Won +${earned}g!`, 3000);
+      refreshUI();
+      persistState();
+    },
+    () => audio.playUiClick(),
+  );
+  merchantBoat.syncDay(day);
+  starterChecklist.render(v3.checklist);
+  if (!v3.introSeen) {
+    const pierW = terrain.gridToWorld((layout.pierRect.x0 + layout.pierRect.x1) / 2, layout.pierRect.z1 - 1);
+    const cotW = terrain.gridToWorld(layout.tentAnchor.gx + 1, layout.tentAnchor.gz + 1);
+    controller.inputBlocked = true;
+    introSystem.start(
+      new THREE.Vector3(pierW.wx, 0, pierW.wz),
+      new THREE.Vector3(cotW.wx, 1.0, cotW.wz),
+      () => {
+        v3.introSeen = true;
+        controller.inputBlocked = false;
+        starterChecklist.render(v3.checklist);
+        persistState();
+      },
+    );
+  }
+
   const libraryModal = new LibraryModal(uiRoot, () => audio.playUiClick());
+  const photoMode = new PhotoMode(uiRoot, renderer.domElement, {
+    onToggle: (active) => {
+      audio.playUiClick();
+      touchControls.setModalHidden(active || isAnyModalOpen());
+    },
+    onBeforeSnap: () => {
+      renderer.render(scene, camera);
+    },
+    onSnap: () => {
+      if (sceneMode !== 'outdoor') return null;
+      const proj = new THREE.Vector3();
+      const candidates = [...wildlife.getPhotoSubjects()];
+      if (communityProjects.lighthouseBuilt) {
+        const lw = terrain.gridToWorld(communityProjects.lighthouseTile.gx, communityProjects.lighthouseTile.gz);
+        candidates.push({ id: 'landmark_lighthouse', label: 'Cliffside Lighthouse', reward: 80, pos: new THREE.Vector3(lw.wx, 3, lw.wz) });
+      }
+      const wf = layout.waterfallRect;
+      const ww = terrain.gridToWorld((wf.x0 + wf.x1) / 2, (wf.z0 + wf.z1) / 2);
+      candidates.push({ id: 'landmark_waterfall', label: 'Island Waterfall', reward: 65, pos: new THREE.Vector3(ww.wx, 1.5, ww.wz) });
+
+      let best: { id: string; label: string; reward: number; d: number } | null = null;
+      for (const s of candidates) {
+        const d = s.pos.distanceTo(controller.position);
+        if (d > 28) continue;
+        proj.copy(s.pos).project(camera);
+        if (proj.z >= -1 && proj.z <= 1 && Math.abs(proj.x) <= 0.85 && Math.abs(proj.y) <= 0.85) {
+          if (!best || d < best.d) best = { id: s.id, label: s.label, reward: s.reward, d };
+        }
+      }
+      if (!best) return null;
+      const isNew = !photoAlbum.has(best.id);
+      if (isNew) {
+        photoAlbum.add(best.id);
+        discoveredJournal.add(`photo:${best.id}`);
+        coins += best.reward;
+      } else {
+        coins += Math.round(best.reward * 0.4);
+      }
+      audio.playQuestComplete();
+      refreshUI();
+      persistState();
+      return { subjectLabel: best.label, reward: best.reward, isNew };
+    },
+  });
+  const communityBoardModal = new CommunityBoardModal(uiRoot, {
+    onBuildLighthouse: () => {
+      if (communityProjects.lighthouseBuilt) return;
+      if (inventory.wood < LIGHTHOUSE_COST.wood || (inventory.ores.iron ?? 0) < LIGHTHOUSE_COST.iron || coins < LIGHTHOUSE_COST.coins) return;
+      inventory.wood -= LIGHTHOUSE_COST.wood;
+      inventory.ores.iron -= LIGHTHOUSE_COST.iron;
+      coins -= LIGHTHOUSE_COST.coins;
+      communityProjects.lighthouseBuilt = true;
+      communityProjects.applyVisibility();
+      audio.playUpgrade();
+      communityBoardModal.render(communityProjects, inventory, coins);
+      refreshUI();
+      persistState();
+      hud.showToast('🗼 Cliffside Lighthouse repaired! Rare nocturnal fish unlocked!', 4000);
+    },
+    onBuildWindmill: () => {
+      if (communityProjects.windmillBuilt) return;
+      if (inventory.wood < WINDMILL_COST.wood || (inventory.ores.copper ?? 0) < WINDMILL_COST.copper || coins < WINDMILL_COST.coins) return;
+      inventory.wood -= WINDMILL_COST.wood;
+      inventory.ores.copper -= WINDMILL_COST.copper;
+      coins -= WINDMILL_COST.coins;
+      communityProjects.windmillBuilt = true;
+      communityProjects.applyVisibility();
+      audio.playUpgrade();
+      communityBoardModal.render(communityProjects, inventory, coins);
+      refreshUI();
+      persistState();
+      hud.showToast('🌾 Farm Windmill built! Bring crops to mill Artisan Flour overnight.', 4000);
+    },
+    onDonateBundle: (bundleId) => {
+      const bundle = COMMUNITY_BUNDLES.find((b) => b.id === bundleId);
+      if (!bundle || communityProjects.completedBundles.has(bundleId) || !bundle.canDonate(inventory)) return;
+      bundle.consume(inventory);
+      communityProjects.completedBundles.add(bundleId);
+      communityProjects.applyVisibility();
+      controller.sprintMultiplier = communityProjects.hasSwiftBoots() ? 1.92 : 1.6;
+      if (bundleId === 'winter') coins += 300;
+      audio.playQuestComplete();
+      communityBoardModal.render(communityProjects, inventory, coins);
+      refreshUI();
+      persistState();
+      hud.showToast(`Bundle complete! Unlocked: ${bundle.rewardLabel}`, 4200);
+    },
+    onClose: () => audio.playUiClick(),
+  });
+  const petModal = new PetModal(uiRoot, {
+    onRenamePuppy: (name) => {
+      puppyName = name;
+      persistState();
+      petModal.close();
+      hud.showToast(`Puppy renamed to ${puppyName}!`, 2000);
+    },
+    onFeedTreat: () => {
+      if ((inventory.snacks.petTreat ?? 0) <= 0) return;
+      inventory.snacks.petTreat -= 1;
+      petHearts = Math.min(5, petHearts + 1);
+      audio.playPetBark();
+      particles.spawnHearts(pet.pet());
+      persistState();
+      petModal.open({ puppyName, catAdopted, catName, petHearts, treatCount: inventory.snacks.petTreat ?? 0, coins });
+    },
+    onAdoptCat: (name) => {
+      if (catAdopted || coins < 120 || petHearts < 2) return;
+      coins -= 120;
+      catAdopted = true;
+      catName = name;
+      pet.setCatAdopted(true);
+      audio.playQuestComplete();
+      particles.spawnHearts(pet.pet());
+      refreshUI();
+      persistState();
+      petModal.close();
+      hud.showToast(`🐱 Adopted ${catName}! Welcome to the farm!`, 3200);
+    },
+    onClose: () => audio.playUiClick(),
+  });
 
   const backpackModal = new BackpackModal(uiRoot, {
     onSelectSeed: (type) => {
@@ -1114,10 +1613,20 @@ export function createGame(
       toolTiers[recipe.tool] = recipe.targetTier as never;
       audio.playUpgrade();
       particles.spawnSparkles(playerModel.group.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xf7c948);
-      blacksmithModal.render(coins, inventory, toolTiers);
+      blacksmithModal.render(coins, inventory, toolTiers, treasureDetectorOwned);
       refreshUI();
       persistState();
       hud.showToast(`Forged ${recipe.name}! ${recipe.benefit}`, 3400);
+    },
+    onBuyDetector: () => {
+      if (treasureDetectorOwned || coins < 150) return;
+      coins -= 150;
+      treasureDetectorOwned = true;
+      audio.playUpgrade();
+      blacksmithModal.render(coins, inventory, toolTiers, treasureDetectorOwned);
+      refreshUI();
+      persistState();
+      hud.showToast('📡 Treasure Detector unlocked! Listen for faster beeps in Beach & Woods.', 4000);
     },
     onClose: () => blacksmithModal.close(),
   });
@@ -1138,6 +1647,10 @@ export function createGame(
       cafeModal.render(coins, energy);
       refreshUI();
       persistState();
+    },
+    onPlayMatch: () => {
+      cafeModal.close();
+      cafeGameModal.open();
     },
     onClose: () => cafeModal.close(),
   });
@@ -1200,15 +1713,25 @@ export function createGame(
     onClose: () => boatModal.close(),
   });
 
-  const wardrobeModal = new WardrobeModal(uiRoot, {
-    onChange: (next) => {
-      appearance = next;
-      playerModel.applyAppearance(appearance);
-      audio.playUiClick();
-      persistState();
+  const wardrobeModal = new WardrobeModal(
+    uiRoot,
+    characterPreview!,
+    {
+      onChange: (next) => {
+        appearance = next;
+        playerModel.applyAppearance(appearance);
+        audio.playUiClick();
+        persistState();
+      },
+      onPaintChange: (roof, wall) => {
+        v3.cottagePaint = { roofColor: roof, wallColor: wall };
+        props.setCottagePaint(roof, wall);
+        audio.playUiClick();
+        persistState();
+      },
+      onClose: () => wardrobeModal.close(),
     },
-    onClose: () => wardrobeModal.close(),
-  });
+  );
 
   const mailboxModal = new MailboxModal(uiRoot, {
     onClaim: (id) => {
@@ -1406,9 +1929,24 @@ export function createGame(
         particles.spawnFloatingText(npcPos.clone().add(new THREE.Vector3(0, 0.45, 0)), `+${result.rewardCoins}g`, '#a86716');
       }
       openDialogue(npcId, true);
+      // Trigger 3-heart & 5-heart friendship gift events once each!
+      const h3Key = `${npcId}:3`;
+      const h5Key = `${npcId}:5`;
+      if (result.hearts >= 3 && !heartEventsClaimed.has(h3Key)) {
+        heartEventsClaimed.add(h3Key);
+        coins += 100;
+        hud.showToast(`♥ 3-Heart Event with ${npcId}! ${HEART_EVENT_REWARDS[npcId].heart3}`, 4200);
+      } else if (result.hearts >= 5 && !heartEventsClaimed.has(h5Key)) {
+        heartEventsClaimed.add(h5Key);
+        if (npcId === 'luna') unlockedHats.add('explorerHat');
+        else if (npcId === 'hana') unlockedHats.add('flowerCrown');
+        else inventory.indoor.rug = (inventory.indoor.rug ?? 0) + 1;
+        hud.showToast(`♥ 5-Heart Event with ${npcId}! ${HEART_EVENT_REWARDS[npcId].heart5}`, 4400);
+      } else {
+        hud.showToast(`Quest complete! +${result.rewardCoins} Coins & +1 Heart`, 3000);
+      }
       refreshUI();
       persistState();
-      hud.showToast(`Quest complete! +${result.rewardCoins} Coins & +1 Heart`, 3000);
     },
     onOpenShop: () => openShop('seeds'),
     onClose: () => {
@@ -1588,6 +2126,55 @@ export function createGame(
     onUpgradeCottage: () => performCottageUpgrade(),
     onBuyCoop: () => performBuyCoop(),
     onBuyBarn: () => performBuyBarn(),
+    onBuyAnimal: (kind, cost) => {
+      if (coins < cost) return;
+      coins -= cost;
+      if (kind === 'duck') { ducksOwned++; chickenCoop.addExtraSpecies(ducksOwned, bunniesOwned); }
+      else if (kind === 'bunny') { bunniesOwned++; chickenCoop.addExtraSpecies(ducksOwned, bunniesOwned); }
+      else if (kind === 'goat') { goatsOwned++; cozyBarn.addExtraLivestock(goatsOwned, pigsOwned); }
+      else { pigsOwned++; cozyBarn.addExtraLivestock(goatsOwned, pigsOwned); }
+      audio.playCoin();
+      shopModal.render(coins, inventory, cottageUpgraded, coopBuilt, barnBuilt);
+      refreshUI();
+      persistState();
+      hud.showToast(`Welcome your new ${kind} to the farm!`, 2600);
+    },
+    onBuyKalimba: () => {
+      if (v3.kalimbaOwned || coins < 100) return;
+      coins -= 100;
+      v3.kalimbaOwned = true;
+      audio.playUpgrade();
+      hud.showToast('🎶 Pocket Kalimba unlocked! Press [K] anytime to play.', 3200);
+      shopModal.render(coins, inventory, cottageUpgraded, coopBuilt, barnBuilt);
+      refreshUI();
+      persistState();
+    },
+    onUpgradeCottageTier: (tier) => {
+      if (tier === 2 && v3.cottageTier < 2) {
+        if (coins < 600 || inventory.wood < 20) return;
+        coins -= 600;
+        inventory.wood -= 20;
+        v3.cottageTier = 2;
+        props.setCottageTier(2);
+        interiorRoom.setTier(2);
+        unlockAchievement('cottage_t2');
+        hud.showToast('🏡 Cottage expanded to Tier 2! Kitchen Nook & Exterior Paint unlocked.', 3800);
+      } else if (tier === 3 && v3.cottageTier === 2) {
+        if (coins < 1500 || inventory.wood < 35 || (inventory.ores.iron ?? 0) < 10) return;
+        coins -= 1500;
+        inventory.wood -= 35;
+        inventory.ores.iron -= 10;
+        v3.cottageTier = 3;
+        props.setCottageTier(3);
+        interiorRoom.setTier(3);
+        unlockAchievement('cottage_t3');
+        hud.showToast('🏰 Grand Island Villa built! Enjoy your raised loft & flower porch.', 4000);
+      }
+      audio.playUpgrade();
+      shopModal.render(coins, inventory, cottageUpgraded, coopBuilt, barnBuilt);
+      refreshUI();
+      persistState();
+    },
     onClose: () => shopModal.close(),
   });
   shopModal.onRefreshNeeded = () => shopModal.render(coins, inventory, cottageUpgraded, coopBuilt, barnBuilt);
@@ -1599,7 +2186,9 @@ export function createGame(
         const grown = farming.advanceWateredCrops(season, greenhouseUnlocked);
         terrain.dryAllWateredTiles();
         const { totalItems, totalCoins } = computeShippingPayout(inventory.shippingBin);
-        coins += totalCoins;
+        const backpackBonus = communityProjects.hasBackpackBonus() ? Math.round(totalCoins * 0.25) : 0;
+        const payoutCoins = totalCoins + backpackBonus;
+        coins += payoutCoins;
         inventory.shippingBin = {
           crops: createEmptyCropCounts(),
           fish: createEmptyFishCounts(),
@@ -1609,10 +2198,32 @@ export function createGame(
           artisan: createEmptyArtisanCounts(),
           bugs: createEmptyBugCounts(),
         };
-        energy = MAX_ENERGY;
-        if (coopBuilt) chickenCoop.spawnMorningEggs();
+        energy = MAX_ENERGY + (marshmallowBuff ? 25 : 0);
+        marshmallowBuff = false;
+        spawnDailyTreasures();
+        if (coopBuilt) {
+          chickenCoop.spawnMorningEggs();
+          if (ducksOwned > 0 && Math.random() < 0.75) {
+            inventory.artisan.duckEgg = (inventory.artisan.duckEgg ?? 0) + ducksOwned;
+            if (Math.random() < 0.35) inventory.artisan.duckFeather = (inventory.artisan.duckFeather ?? 0) + 1;
+          }
+          if (bunniesOwned > 0 && Math.random() < 0.65) {
+            inventory.artisan.angoraWool = (inventory.artisan.angoraWool ?? 0) + bunniesOwned;
+          }
+        }
         if (barnBuilt) cozyBarn.resetDailyCollection();
+        let hybridNote = '';
+        if (Math.random() < 0.28) {
+          const kinds: HybridFlowerKind[] = ['blueRose', 'goldTulip', 'sunsetLily'];
+          const picked = kinds[Math.floor(Math.random() * kinds.length)];
+          inventory.curiosities[picked] = (inventory.curiosities[picked] ?? 0) + 1;
+          discoverItem(`curiosity:${picked}`, CURIOSITY_DEFS[picked].name);
+          hybridFlowers.push({ gx: layout.tentAnchor.gx + 2, gz: layout.tentAnchor.gz + 4, kind: picked });
+          hybridNote = `Rare ${CURIOSITY_DEFS[picked].name} bloomed!`;
+        }
         reefScene.resetDailySpawns();
+        skyIsletScene.resetDaily();
+        const windmillFinished = communityProjects.advanceMorning();
         const autoRes = automation.advanceMorning(terrain, props, particles);
         day = nextDay;
         const nextSeason = getSeasonForDay(day);
@@ -1635,7 +2246,11 @@ export function createGame(
 
         const parts = [`${seasonSystem.getPalette().label} • Day ${day}`];
         if (seasonChanged) parts.push(`Welcome to ${seasonSystem.getPalette().label}!`);
-        if (totalItems > 0) parts.push(`Earned +${totalCoins}g`);
+        if (totalItems > 0) parts.push(`Earned +${payoutCoins}g`);
+        if (windmillFinished) parts.push('Artisan Flour ready at Windmill!');
+        if (hybridNote) parts.push(hybridNote);
+        if (merchantBoat.syncDay(day)) parts.push("⚓ Captain Koko's Merchant Boat docked at Golden Coast!");
+        checkStarterStep('slept');
         if (grown > 0) parts.push(`${grown} crop${grown === 1 ? '' : 's'} grew`);
         if (autoRes.wateredCount > 0) parts.push(`Sprinklers watered ${autoRes.wateredCount}`);
         if (autoRes.readyCount > 0) parts.push(`${autoRes.readyCount} artisan item${autoRes.readyCount === 1 ? '' : 's'} ready`);
@@ -1690,8 +2305,17 @@ export function createGame(
       return true;
     }
     if (m.kind === 'cheesePress') {
+      if ((inventory.artisan.goatMilk ?? 0) > 0) {
+        inventory.artisan.goatMilk -= 1;
+        automation.startProcessing(gx, gz, 'goatCheese', 1);
+        audio.playMachineInsert();
+        hud.showToast('Goat Milk added! Goat Cheese (165g) ready tomorrow.', 2200);
+        refreshUI();
+        persistState();
+        return true;
+      }
       if ((inventory.artisan.milk ?? 0) <= 0) {
-        hud.showToast('Need 1 Fresh Milk for the Cheese Press!', 2000);
+        hud.showToast('Need 1 Fresh Milk or Goat Milk for the Cheese Press!', 2000);
         return true;
       }
       inventory.artisan.milk -= 1;
@@ -1756,7 +2380,7 @@ export function createGame(
       if (interiorRoom.isMirrorTile(t.gx, t.gz) || interiorRoom.isNearMirror(controller.position.x, controller.position.z)) {
         controller.clearKeys();
         audio.playUiClick();
-        wardrobeModal.open(appearance, unlockedHats);
+        wardrobeModal.open(appearance, unlockedHats, v3.cottageTier, v3.cottagePaint);
         return true;
       }
       return false;
@@ -1885,23 +2509,84 @@ export function createGame(
     if (props.isNearBlacksmith(controller.position)) {
       controller.clearKeys();
       audio.playUiClick();
-      blacksmithModal.open(coins, inventory, toolTiers);
+      blacksmithModal.open(coins, inventory, toolTiers, treasureDetectorOwned);
+      return true;
+    }
+    if (sceneMode === 'library' || sceneMode === 'school' || sceneMode === 'bakery') {
+      if (townInteriorScene.isNearExit(controller.position.x, controller.position.z)) {
+        void exitTownInterior();
+        return true;
+      }
+      if (townInteriorScene.isNearFeature(controller.position.x, controller.position.z)) {
+        controller.clearKeys();
+        audio.playUiClick();
+        if (sceneMode === 'library') libraryModal.open('history');
+        else if (sceneMode === 'bakery') cafeModal.open(coins, energy);
+        else noteModal.open('🏫', 'Sunlit Village School', 'Seasonal studies: Frostberries grow even in winter snow! Visit the Town Hall Board to unlock island landmarks.', 'Ms. Hana’s Chalkboard');
+        return true;
+      }
+      return false;
+    }
+
+    if (sceneMode === 'skyIslet') {
+      if (skyIsletScene.isNearBalloon(controller.position.x, controller.position.z)) {
+        void exitSkyIslet();
+        return true;
+      }
+      const sfPos = skyIsletScene.collectStarflower(controller.position);
+      if (sfPos) {
+        coins += 60;
+        audio.playHarvest();
+        particles.spawnSparkles(sfPos, 0xffe46b);
+        particles.spawnFloatingText(sfPos, '+60g Starflower!', '#d49a1e');
+        refreshUI();
+        persistState();
+        return true;
+      }
+      return false;
+    }
+
+    if (communityProjects.isNearBalloon(controller.position)) {
+      void enterSkyIslet();
+      return true;
+    }
+    if (communityProjects.isNearWindmill(controller.position)) {
+      if (communityProjects.windmillReady) {
+        communityProjects.windmillReady = false;
+        communityProjects.windmillCrop = null;
+        inventory.artisan.artisanFlour = (inventory.artisan.artisanFlour ?? 0) + 1;
+        audio.playHarvest();
+        hud.showToast('Collected +1 Artisan Flour (145g)!', 2400);
+        refreshUI();
+        persistState();
+      } else if (!communityProjects.windmillCrop) {
+        const cropId = CROP_ORDER.find((c) => (inventory.crops[c] ?? 0) > 0);
+        if (!cropId) {
+          hud.showToast('Bring 1 harvested crop to mill Artisan Flour!', 2200);
+        } else {
+          inventory.crops[cropId] -= 1;
+          communityProjects.windmillCrop = cropId;
+          audio.playMachineInsert();
+          hud.showToast(`Milling ${CROP_DEFS[cropId].name} overnight into Artisan Flour!`, 2400);
+          refreshUI();
+          persistState();
+        }
+      } else {
+        hud.showToast('Windmill is milling... ready tomorrow morning!', 2000);
+      }
+      return true;
+    }
+
+    if (props.isNearLibrary(controller.position)) {
+      void enterTownInterior('library');
+      return true;
+    }
+    if (props.isNearSchool(controller.position)) {
+      void enterTownInterior('school');
       return true;
     }
     if (props.isNearCafe(controller.position)) {
-      controller.clearKeys();
-      audio.playUiClick();
-      cafeModal.open(coins, energy);
-      return true;
-    }
-    if (props.isNearFloraStall(controller.position)) {
-      openShop('decor');
-      return true;
-    }
-    if (props.isNearLibrary(controller.position)) {
-      controller.clearKeys();
-      audio.playUiClick();
-      libraryModal.open('history');
+      void enterTownInterior('bakery');
       return true;
     }
 
@@ -1979,21 +2664,73 @@ export function createGame(
       }
     }
 
-    // 2. Campfire Cooking Pot
+    // 1. Check Traveling Merchant Boat (Day 3 & Day 6!)
+    if (merchantBoat.isNearBoat(controller.position)) {
+      controller.clearKeys();
+      audio.playUiClick();
+      merchantModal.open(day, coins, unlockedHats);
+      return true;
+    }
+
+    // 2. Campfire Cooking Pot (plus Evening Marshmallow Roast buff!)
     if (props.isCampfireTile(target.gx, target.gz)) {
+      if (dayCycle.getTimeOfDay() === 'twilight' && !marshmallowBuff) {
+        marshmallowBuff = true;
+        audio.playHarvest();
+        particles.spawnSparkles(controller.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xffd27d);
+        hud.showToast('🔥 Toasted a cozy marshmallow! +25 Max Energy tomorrow morning.', 3400);
+        persistState();
+      }
       controller.clearKeys();
       audio.playUiClick();
       cookingModal.open(inventory);
       return true;
     }
 
-    // 3. Plaza Bulletin Board (Tomorrow's Weather + Town Tip)
+    // 2b. Buried Treasure Detector dig-up (Beach & Woods)
+    if (treasureDetectorOwned) {
+      for (const bt of buriedTreasures) {
+        if (bt.found) continue;
+        if (Math.hypot(target.gx - bt.gx, target.gz - bt.gz) <= 2.2) {
+          bt.found = true;
+          const loot: 'ancientRelic' | 'ancientCoin' = Math.random() < 0.45 ? 'ancientRelic' : 'ancientCoin';
+          inventory.curiosities[loot] = (inventory.curiosities[loot] ?? 0) + 1;
+          discoverItem(`curiosity:${loot}`, CURIOSITY_DEFS[loot].name);
+          audio.playQuestComplete();
+          particles.spawnSparkles(controller.position.clone().add(new THREE.Vector3(0, 1.0, 0)), 0xf7c948);
+          hud.showToast(`📡 Dug up ${CURIOSITY_DEFS[loot].name}!`, 3200);
+          refreshUI();
+          persistState();
+          return true;
+        }
+      }
+    }
+
+    // 2c. Skipping Stones at Pond / Beach (1× daily bonus with ripple splashes!)
+    const targetCellCheck = terrain.getCell(target.gx, target.gz);
+    if (activeTool === 'hand' && targetCellCheck?.type === 'water' && stoneSkippedDay !== day) {
+      stoneSkippedDay = day;
+      const skips = 1 + Math.floor(Math.random() * 5);
+      const bonus = skips * 10;
+      coins += bonus;
+      const tw = terrain.gridToWorld(target.gx, target.gz);
+      for (let i = 0; i < skips; i++) {
+        setTimeout(() => {
+          audio.playStoneSkip(i);
+          particles.spawnSplash(new THREE.Vector3(tw.wx, 0, tw.wz));
+        }, i * 180);
+      }
+      hud.showToast(`🪨 ${skips} skip${skips === 1 ? '' : 's'}! +${bonus}g bonus`, 2600);
+      refreshUI();
+      persistState();
+      return true;
+    }
+
+    // 3. Plaza Town Hall Community Board (Lighthouse, Windmill & Seasonal Bundles)
     if (props.isBulletinTile(target.gx, target.gz)) {
       controller.clearKeys();
       audio.playUiClick();
-      const wLabel = tomorrowWeather === 'sunny' ? '☀️ Sunny' : tomorrowWeather === 'cloudy' ? '☁️ Cloudy' : (season === 'winter' ? '❄️ Snowy' : '🌧️ Rainy');
-      const tip = TOWN_TIPS[(day - 1) % TOWN_TIPS.length];
-      noteModal.open('📋', 'Sunleaf Plaza Board', tip, `Tomorrow's Forecast: ${wLabel}`);
+      communityBoardModal.open(communityProjects, inventory, coins);
       return true;
     }
 
@@ -2080,6 +2817,9 @@ export function createGame(
       const hp = pet.pet();
       audio.playPetBark();
       particles.spawnHearts(hp);
+      if (useInteractKey) {
+        petModal.open({ puppyName, catAdopted, catName, petHearts, treatCount: inventory.snacks.petTreat ?? 0, coins });
+      }
       persistState();
       return true;
     }
@@ -2328,6 +3068,9 @@ export function createGame(
     if (props.isNearLibrary(controller.position)) {
       return { tone: 'action', prompt: 'Press E / Space: Read at Sunlit Library' };
     }
+    if (props.isNearSchool(controller.position)) {
+      return { tone: 'action', prompt: 'Press E / Space: Enter Sunlit School' };
+    }
 
     const nearNpc = npcs.getNearestInteractableNpc(controller.position);
     const target = controller.getTargetTile();
@@ -2484,6 +3227,10 @@ export function createGame(
     const res = fishing.handleAction();
     if (!res) return;
     if (res.result === 'caught') {
+      v3.stats.fishCaught++;
+      unlockAchievement('first_fish');
+      if (v3.stats.fishCaught >= 15) unlockAchievement('fish_15');
+      checkStarterStep('caughtFish');
       const def = FISH_DEFS[res.fishType];
       inventory.fish[res.fishType] = (inventory.fish[res.fishType] ?? 0) + 1;
       discoverItem(`fish:${res.fishType}`, def.name);
@@ -2690,11 +3437,25 @@ export function createGame(
         playerModel.triggerSwing();
         const harvested = farming.harvestCrop(target.gx, target.gz);
         if (harvested) {
+          v3.stats.cropsHarvested++;
+          unlockAchievement('first_harvest');
+          if (v3.stats.cropsHarvested >= 10) unlockAchievement('crop_10');
+          if (v3.stats.cropsHarvested >= 50) unlockAchievement('crop_50');
           inventory.crops[harvested] = (inventory.crops[harvested] ?? 0) + 1;
+          // Star Quality roll boosted by upgraded Copper Watering Can
+          const qRoll = Math.random() + (toolTiers.water === 'copper' ? 0.22 : 0);
+          const quality = qRoll > 0.88 ? 'gold' : qRoll > 0.62 ? 'silver' : 'normal';
+          const baseVal = CROP_DEFS[harvested].sellPrice;
+          const bonus = quality === 'gold' ? Math.round(baseVal * 0.75) : quality === 'silver' ? Math.round(baseVal * 0.35) : 0;
+          if (bonus > 0) {
+            coins += bonus;
+            starCropBonusCoins += bonus;
+          }
           discoverItem(`crop:${harvested}`, CROP_DEFS[harvested].name);
           audio.playHarvest();
-          particles.spawnSparkles(worldPos, 0xffe46b);
-          particles.spawnFloatingText(textPos, `+1 ${CROP_DEFS[harvested].name}`, '#8648a6');
+          particles.spawnSparkles(worldPos, quality === 'gold' ? 0xffd740 : 0xffe46b);
+          const starLabel = quality === 'gold' ? ' ★★' : quality === 'silver' ? ' ★' : '';
+          particles.spawnFloatingText(textPos, `+1 ${CROP_DEFS[harvested].name}${starLabel}${bonus > 0 ? ` (+${bonus}g)` : ''}`, quality === 'gold' ? '#d49014' : '#8648a6');
           refreshUI();
           persistState();
         }
@@ -2739,7 +3500,8 @@ export function createGame(
         playerModel.triggerSwing();
         const waterSpot = new THREE.Vector3(wx, 0, wz);
         const biome = getWaterBiome(target.gx, target.gz, layout, false);
-        fishing.cast(playerModel.getRodTipWorldPos(), waterSpot, biome, toolTiers.rod === 'gold');
+        const allowNocturnalOcean = communityProjects.lighthouseBuilt && dayCycle.getTimeOfDay() === 'twilight';
+        fishing.cast(playerModel.getRodTipWorldPos(), waterSpot, biome, toolTiers.rod === 'gold', allowNocturnalOcean);
         audio.playCast();
         particles.spawnSplash(waterSpot);
       } else {
@@ -2901,9 +3663,31 @@ export function createGame(
       return;
     }
     const openModal = getOpenModalEntry();
+    if (e.code === 'KeyK' && !isTransitioning && v3.kalimbaOwned && !openModal) {
+      kalimbaBar.toggle();
+      return;
+    }
+    if (kalimbaBar.isOpen && /^Digit[1-5]$/.test(e.code)) {
+      const idx = Number(e.code.slice(5)) - 1;
+      kalimbaBar.pulsePad(idx);
+      instrument.playNote(idx);
+      particles.spawnFloatingText(controller.position.clone().add(new THREE.Vector3(0, 1.5, 0)), '♪', '#e59d4c');
+      return;
+    }
+    if (introSystem.isActive && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) {
+      introSystem.finish();
+      return;
+    }
     if (e.code === 'KeyI' && !isTransitioning && (!openModal || openModal.id === 'backpack')) {
       if (backpackModal.isOpen) backpackModal.close();
       else openBackpack();
+      return;
+    }
+    if (e.code === 'KeyV' && !isTransitioning && worldSize > 128 && sceneMode === 'outdoor') {
+      scooterActive = !scooterActive;
+      updateMoveMultiplier();
+      audio.playUiClick();
+      hud.showToast(scooterActive ? '🚲 Cozy Scooter ON (+35% speed!)' : '🚲 Scooter parked.', 1800);
       return;
     }
     if (e.code === 'KeyJ' && !isTransitioning && (!openModal || openModal.id === 'journal')) {
@@ -2914,6 +3698,10 @@ export function createGame(
     if (settings.minimap && e.code === 'KeyM' && !isTransitioning && (!openModal || openModal.id === 'minimap')) {
       minimap.toggleOverlay();
       audio.playUiClick();
+      return;
+    }
+    if (e.code === 'KeyP' && !isTransitioning && !openModal) {
+      photoMode.toggle();
       return;
     }
     if (openModal || isTransitioning) return;
@@ -3157,7 +3945,7 @@ export function createGame(
     },
   });
   // Reusable scratch objects for zero-GC per-frame updates
-  const questReadyScratch: Record<NpcId, boolean> = { milo: false, pip: false, luna: false };
+  const questReadyScratch: Record<NpcId, boolean> = { milo: false, pip: false, luna: false, hana: false, idris: false, flora: false };
   const npcDotsScratch: Array<{ id: NpcId; gx: number; gz: number }> = [];
   const forageTextPos = new THREE.Vector3();
   const emptyNpcDots: Array<{ id: NpcId; gx: number; gz: number }> = [];
@@ -3207,7 +3995,14 @@ export function createGame(
       sceneMode === 'outdoor' && weather === 'rainy' && season !== 'winter',
       sceneMode === 'interior' && interiorDecor.hasFireplace(),
     );
-    audio.updateMusic(dt, dayCycle.getTimeOfDay() === 'twilight');
+    const musicMode: 'outdoor' | 'interior' | 'cave' =
+      sceneMode === 'cave'
+        ? 'cave'
+        : sceneMode === 'interior' || sceneMode === 'museum' || sceneMode === 'library' || sceneMode === 'school' || sceneMode === 'bakery'
+          ? 'interior'
+          : 'outdoor';
+    audio.updateMusic(dt, dayCycle.getTimeOfDay() === 'twilight', musicMode);
+    audio.updateZoneAmbience(zoneSystem.currentZone.id, dt, musicMode === 'interior');
 
     if (sceneMode === 'outdoor') {
       dayCycle.followTarget(controller.position);
@@ -3233,10 +4028,54 @@ export function createGame(
         refreshUI();
         persistState();
       });
+      pet.setDigSpotHint(petHearts >= 2 ? forage.getNearestDigSpotWorld(controller.position, 14) : null);
       pet.update(dt, elapsed, controller.position, dayCycle.getTimeOfDay(), props.getCampfireWorldPos(), modalPaused);
-      questReadyScratch.milo = quests.canComplete('milo', inventory);
-      questReadyScratch.pip = quests.canComplete('pip', inventory);
-      questReadyScratch.luna = quests.canComplete('luna', inventory);
+      // Treasure Detector rhythmic radar pings outside Farm Plot
+      if (treasureDetectorOwned && !modalPaused) {
+        const detGrid = terrain.worldToGrid(controller.position.x, controller.position.z);
+        if (!isInsideFarmPlot(detGrid.gx, detGrid.gz)) {
+          let bestDist = 999;
+          for (const bt of buriedTreasures) {
+            if (bt.found) continue;
+            const d = Math.hypot(detGrid.gx - bt.gx, detGrid.gz - bt.gz);
+            if (d < bestDist) bestDist = d;
+          }
+          if (bestDist <= 18) {
+            detectorPingTimer -= dt;
+            const urgency = 1 - bestDist / 18;
+            if (detectorPingTimer <= 0) {
+              audio.playDetectorPing(urgency);
+              detectorPingTimer = Math.max(0.22, 1.15 - urgency * 0.9);
+            }
+          }
+        }
+      }
+      communityProjects.update(dt, elapsed, dayCycle.getTimeOfDay() === 'twilight');
+      merchantBoat.update(elapsed, dayCycle.getTimeOfDay() === 'twilight');
+      if (introSystem.isActive) {
+        introSystem.update(dt, camera, controller.position);
+      } else {
+        const gpOrder: ToolId[] = ['hoe', 'water', 'seeds', 'hand', 'decor', 'rod', 'pickaxe', 'machine', 'net'];
+        gamepad.poll({
+          onMove: (x, z, sprint) => controller.setTouchInput(x, z, sprint),
+          onInteract: () => { if (!modalPaused) interact(true); },
+          onTool: () => { if (!modalPaused) performAction(); },
+          onCycleHotbar: (d) => {
+            const idx = (gpOrder.indexOf(activeTool) + d + gpOrder.length) % gpOrder.length;
+            selectTool(gpOrder[idx]);
+          },
+          onBackOrSprint: () => {
+            const open = getOpenModalEntry();
+            if (open) open.close();
+          },
+          onJournal: () => {
+            if (journalModal.isOpen) journalModal.close();
+            else openJournal();
+          },
+          onPause: () => pause(),
+        });
+      }
+      for (const id of ALL_NPC_IDS) questReadyScratch[id] = quests.canComplete(id, inventory);
       npcs.update(dt, controller.position, questReadyScratch, modalPaused, dayCycle.getTimeOfDay(), props.getCampfireWorldPos());
       fishing.update(dt, playerModel.getRodTipWorldPos());
 
@@ -3277,6 +4116,13 @@ export function createGame(
       reefScene.update(dt, elapsed);
       fishing.update(dt, playerModel.getRodTipWorldPos());
       minimap.update(performance.now(), true, zeroGrid, 0, mapLandmarks, emptyNpcDots);
+    } else if (sceneMode === 'skyIslet') {
+      automation.hideAllBubbles();
+      skyIsletScene.update(elapsed);
+      minimap.update(performance.now(), true, zeroGrid, 0, mapLandmarks, emptyNpcDots);
+    } else if (sceneMode === 'library' || sceneMode === 'school' || sceneMode === 'bakery') {
+      automation.hideAllBubbles();
+      minimap.update(performance.now(), true, zeroGrid, 0, mapLandmarks, emptyNpcDots);
     } else {
       automation.hideAllBubbles();
       minimap.update(performance.now(), true, zeroGrid, 0, mapLandmarks, emptyNpcDots);
@@ -3288,6 +4134,9 @@ export function createGame(
     }
 
     // Ambient seasonal & weather particles (automatically hidden & paused indoors/in cave)
+    if (wardrobeModal.isOpen && characterPreview) {
+      characterPreview.renderIfActive(renderer, dt);
+    }
     seasonSystem.update(dt, elapsed, controller.position, dayCycle.getTimeOfDay(), !settings.particles || sceneMode !== 'outdoor');
     weatherSystem.update(dt, controller.position, season, !settings.particles || sceneMode !== 'outdoor');
 

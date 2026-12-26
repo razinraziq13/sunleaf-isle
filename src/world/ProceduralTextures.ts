@@ -8,7 +8,14 @@ export function texture(finish: Finish): THREE.CanvasTexture {
   if (cached) return cached;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
-  const c = canvas.getContext('2d')!;
+  const c = canvas.getContext('2d');
+  if (!c) {
+    const fallback = new THREE.CanvasTexture(canvas);
+    fallback.colorSpace = THREE.SRGBColorSpace;
+    fallback.userData.shared = true;
+    library.set(finish, fallback);
+    return fallback;
+  }
   let seed = 1933;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   c.fillStyle = '#faf8ee';
@@ -32,7 +39,11 @@ export function texture(finish: Finish): THREE.CanvasTexture {
         const y = row*h;
         c.fillStyle = ['#faf0de','#ffeccc','#e9ddd1','#ede6d2','#fff7ee'][Math.floor(random()*5)];
         c.beginPath();
-        c.roundRect(x+1,y+1,30,h+(roof ? 4 : -2),roof ? [1,1,7,7] : 5+random()*4);
+        if (typeof c.roundRect === 'function') {
+          c.roundRect(x+1,y+1,30,h+(roof ? 4 : -2),roof ? [1,1,7,7] : 5+random()*4);
+        } else {
+          c.rect(x+1,y+1,30,h+(roof ? 4 : -2));
+        }
         c.fill();
         c.strokeStyle = '#6a4c3b38';
         c.stroke();

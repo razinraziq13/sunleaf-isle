@@ -55,7 +55,7 @@ export class NpcManager {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly projVec = new THREE.Vector3();
   private talkingId: NpcId | null = null;
-  private waveTimers: Record<NpcId, number> = { milo: 0, pip: 0, luna: 0 };
+  private waveTimers: Record<NpcId, number> = { milo: 0, pip: 0, luna: 0, hana: 0, idris: 0, flora: 0 };
 
   public triggerWaveBack(playerPos: THREE.Vector3): void {
     for (const n of this.npcs) {
@@ -146,6 +146,14 @@ export class NpcManager {
 
     // Luna — wanders near the sandy shoreline
     this.spawnNpc('luna', npcHomes.luna, false, ['sand'], 3, floatingLayer);
+
+    // Promote Ms. Hana (School), Mr. Idris (Library), and Flora (Flower Stall) to full villagers!
+    const hana = this.spawnNpc('hana', npcHomes.hana, false, ['dirt'], 3, floatingLayer);
+    hana.model.group.position.copy(hana.pos);
+    const idris = this.spawnNpc('idris', npcHomes.idris, false, ['dirt'], 2, floatingLayer);
+    idris.model.group.position.copy(idris.pos);
+    const flora = this.spawnNpc('flora', npcHomes.flora, true, ['dirt'], 0, floatingLayer);
+    flora.model.group.position.copy(flora.pos);
   }
 
   private spawnNpc(
@@ -302,12 +310,13 @@ export class NpcManager {
       if (n.state === 'talk') {
         const targetAngle = Math.atan2(playerPos.x - n.pos.x, playerPos.z - n.pos.z);
         n.facing = this.lerpAngle(n.facing, targetAngle, Math.min(1, dt * 10));
-      } else if (!n.stationary && timeOfDay === 'twilight' && campfirePos) {
-        // NPC twilight schedule: Milo & Luna gather around the warm Plaza Campfire!
-        const offsetX = n.id === 'milo' ? -1.4 : 1.4;
-        const offsetZ = 1.65;
-        const tx = campfirePos.x + offsetX;
-        const tz = campfirePos.z + offsetZ;
+      } else if (!n.stationary && (timeOfDay === 'twilight' || timeOfDay === 'afternoon') && campfirePos) {
+        // Time-of-day routines: afternoon gathering near plaza center, twilight around campfire!
+        const routineIdx = ['milo', 'luna', 'hana', 'idris'].indexOf(n.id);
+        const targetOffsetX = timeOfDay === 'twilight' ? (routineIdx - 1.5) * 1.15 : (routineIdx - 1.5) * 2.1;
+        const targetOffsetZ = timeOfDay === 'twilight' ? 1.65 : -4.8;
+        const tx = campfirePos.x + targetOffsetX;
+        const tz = campfirePos.z + targetOffsetZ;
         const dist = Math.hypot(tx - n.pos.x, tz - n.pos.z);
         if (dist > 0.3) {
           const spd = 2.2 * dt;

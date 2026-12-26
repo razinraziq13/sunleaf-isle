@@ -5,7 +5,7 @@ import type { TerrainGrid } from './TerrainGrid';
 
 interface LivestockEntity {
   id: string;
-  kind: 'cow' | 'sheep';
+  kind: 'cow' | 'sheep' | 'goat' | 'pig';
   group: THREE.Group;
   pos: THREE.Vector3;
   target: THREE.Vector3;
@@ -17,10 +17,10 @@ interface LivestockEntity {
 
 export interface LivestockInteractResult {
   id: string;
-  kind: 'cow' | 'sheep';
+  kind: 'cow' | 'sheep' | 'goat' | 'pig';
   worldPos: THREE.Vector3;
   collectedNew: boolean;
-  product: 'milk' | 'wool';
+  product: 'milk' | 'wool' | 'goatMilk' | 'truffle';
 }
 
 export class CozyBarn {
@@ -165,7 +165,50 @@ export class CozyBarn {
     this.registerAnimal(id, 'sheep', sg, gx, gz, phase);
   }
 
-  private registerAnimal(id: string, kind: 'cow' | 'sheep', group: THREE.Group, gx: number, gz: number, phase: number): void {
+  public addExtraLivestock(goats: number, pigs: number): void {
+    if (!this.isBuilt) return;
+    const haveGoats = this.animals.filter((a) => a.kind === 'goat').length;
+    const havePigs = this.animals.filter((a) => a.kind === 'pig').length;
+    for (let i = haveGoats; i < goats; i++) this.spawnExtraBarnAnimal('goat', i);
+    for (let i = havePigs; i < pigs; i++) this.spawnExtraBarnAnimal('pig', i);
+  }
+
+  private spawnExtraBarnAnimal(kind: 'goat' | 'pig', idx: number): void {
+    const g = new THREE.Group();
+    const isGoat = kind === 'goat';
+    const mat = new THREE.MeshStandardMaterial({ color: isGoat ? 0xebe4d8 : 0xf4a8b8, roughness: 0.85, flatShading: true });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(isGoat ? 0.56 : 0.64, isGoat ? 0.44 : 0.42, isGoat ? 0.84 : 0.8), mat);
+    body.position.y = 0.42;
+    body.castShadow = true;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.3, 0.34), mat);
+    head.position.set(0, isGoat ? 0.66 : 0.5, 0.48);
+    g.add(body, head);
+    if (isGoat) {
+      const hornMat = new THREE.MeshStandardMaterial({ color: 0x8b7355, roughness: 0.8 });
+      for (const sx of [-0.09, 0.09]) {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 5), hornMat);
+        horn.position.set(sx, 0.86, 0.44);
+        g.add(horn);
+      }
+    } else {
+      const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.1, 8), new THREE.MeshStandardMaterial({ color: 0xe87d98 }));
+      snout.rotation.x = Math.PI / 2;
+      snout.position.set(0, 0.46, 0.67);
+      g.add(snout);
+    }
+    const legMat = new THREE.MeshStandardMaterial({ color: isGoat ? 0x5c4d42 : 0xd98496 });
+    for (const [lx, lz] of [[-0.18, -0.26], [0.18, -0.26], [-0.18, 0.26], [0.18, 0.26]] as const) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.1), legMat);
+      leg.position.set(lx, 0.12, lz);
+      g.add(leg);
+    }
+    groundShadow(g, 0.9, 1.0);
+    const gx = this.anchor.gx + (isGoat ? 1 + (idx % 3) : idx % 3);
+    const gz = this.anchor.gz + (isGoat ? 3 : 4);
+    this.registerAnimal(`${kind}_${idx}`, kind, g, gx, gz, idx * 1.4 + 0.8);
+  }
+
+  private registerAnimal(id: string, kind: 'cow' | 'sheep' | 'goat' | 'pig', group: THREE.Group, gx: number, gz: number, phase: number): void {
     const { wx, wz } = this.terrain.gridToWorld(gx, gz);
     const y = this.terrain.getSurfaceY(gx, gz);
     const pos = new THREE.Vector3(wx, y, wz);
@@ -201,7 +244,7 @@ export class CozyBarn {
           kind: a.kind,
           worldPos: a.pos.clone().add(new THREE.Vector3(0, 0.95, 0)),
           collectedNew,
-          product: a.kind === 'cow' ? 'milk' : 'wool',
+          product: a.kind === 'cow' ? 'milk' : a.kind === 'sheep' ? 'wool' : a.kind === 'goat' ? 'goatMilk' : 'truffle',
         };
       }
     }

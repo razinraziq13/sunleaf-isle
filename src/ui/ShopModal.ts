@@ -43,6 +43,9 @@ const CROP_ICONS: Record<CropType, string> = {
   turnip: `<svg viewBox="0 0 28 28"><path d="M14 9c-2-4-5-5-6-3s3 4 6 4c3 0 7-2 6-4s-4-1-6 3z" fill="#67bd5c"/><circle cx="14" cy="18" r="7.5" fill="#fff6f0" stroke="#a66bc9" stroke-width="2"/><path d="M7.6 15a7.5 7.5 0 0 1 12.8 0c-2 2-10.8 2-12.8 0z" fill="#a66bc9"/></svg>`,
   strawberry: `<svg viewBox="0 0 28 28"><path d="M14 10c-2-3-5-3-6-1s4 3 6 3 7-1 6-3-4-2-6 1z" fill="#5fb354"/><path d="M14 25c-5 0-8-5-7-10s4-5 7-5 6 0 7 5-2 10-7 10z" fill="#eb5360" stroke="#b9323e" stroke-width="1.6"/><circle cx="11.5" cy="15.5" r="1" fill="#ffe29a"/><circle cx="16.5" cy="15.5" r="1" fill="#ffe29a"/><circle cx="14" cy="19.5" r="1" fill="#ffe29a"/></svg>`,
   pumpkin: `<svg viewBox="0 0 28 28"><path d="M14 9c0-3 2-5 4-5" stroke="#5b8b42" stroke-width="2.6" stroke-linecap="round" fill="none"/><ellipse cx="14" cy="17.5" rx="9" ry="7" fill="#f29235" stroke="#bd621a" stroke-width="1.6"/><ellipse cx="14" cy="17.5" rx="4.5" ry="7" fill="#f7a44d" stroke="#bd621a" stroke-width="1.2"/></svg>`,
+  melon: `<svg viewBox="0 0 28 28"><circle cx="14" cy="15" r="9.5" fill="#63bf6b" stroke="#387d3f" stroke-width="1.8"/><path d="M9 8.5Q14 15 9 21.5M19 8.5Q14 15 19 21.5" stroke="#387d3f" stroke-width="1.4" fill="none"/></svg>`,
+  yam: `<svg viewBox="0 0 28 28"><ellipse cx="14" cy="16" rx="6.5" ry="9" transform="rotate(-18 14 16)" fill="#a85ca8" stroke="#6c346c" stroke-width="1.6"/><path d="M12 7c-2-2-4-2-4 0" stroke="#5b9e4b" stroke-width="2" fill="none"/></svg>`,
+  frostberry: `<svg viewBox="0 0 28 28"><circle cx="14" cy="15.5" r="7.5" fill="#82d4ff" stroke="#3d82b8" stroke-width="1.8"/><path d="M14 6l2 3h-4z" fill="#e8f8ff"/></svg>`,
 };
 
 const FISH_ICON = `<svg viewBox="0 0 28 28"><path d="M20 14l5-5v10l-5-5z" fill="#63b3d6" stroke="#2c6f91" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="12" cy="14" rx="8.5" ry="5.5" fill="#77c7e8" stroke="#2c6f91" stroke-width="1.5"/><circle cx="8" cy="13" r="1.4" fill="#234559"/></svg>`;
@@ -62,6 +65,9 @@ export const INDOOR_ICONS: Record<IndoorFurnitureId, string> = {
   pottedPlant: `<svg viewBox="0 0 28 28"><polygon points="8,16 20,16 18,24 10,24" fill="#c97352" stroke="#82442e" stroke-width="1.4"/><circle cx="14" cy="11" r="5.5" fill="#62b55b"/><circle cx="18" cy="8.5" r="3.2" fill="#82cf72"/></svg>`,
   floorLamp: `<svg viewBox="0 0 28 28"><rect x="10" y="23" width="8" height="3" rx="1" fill="#6b4c35"/><rect x="13" y="11" width="2.2" height="12" fill="#8a6445"/><polygon points="9,11 19,11 17,4 11,4" fill="#ffe7a8" stroke="#d49335" stroke-width="1.5"/></svg>`,
   fireplace: `<svg viewBox="0 0 28 28"><rect x="4" y="6" width="20" height="18" rx="2" fill="#b05d47" stroke="#753626" stroke-width="1.5"/><rect x="2" y="4" width="24" height="4" rx="1" fill="#7c4e32"/><rect x="9" y="13" width="10" height="11" rx="2" fill="#2d2420"/><path d="M14 15c2 2 3 4 2 6-1 1.5-3 1.5-4 0-1-2 0-4 2-6z" fill="#ffa63d"/></svg>`,
+  welcomeWreath: `<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="8.5" fill="none" stroke="#56964b" stroke-width="4"/><circle cx="14" cy="21.5" r="2.8" fill="#e65f4b"/></svg>`,
+  celestialLamp: `<svg viewBox="0 0 28 28"><rect x="10" y="23" width="8" height="3" rx="1" fill="#303b66"/><rect x="13" y="12" width="2.2" height="11" fill="#f4c95d"/><circle cx="14" cy="8.5" r="5" fill="#bfe4ff" stroke="#f4c95d" stroke-width="1.5"/></svg>`,
+  starryRug: `<svg viewBox="0 0 28 28"><rect x="3" y="7" width="22" height="14" rx="3" fill="#283663" stroke="#f4c95d" stroke-width="1.6"/><polygon points="14,10 15.6,13.2 19,13.7 16.5,16 17.1,19.4 14,17.8 10.9,19.4 11.5,16 9,13.7 12.4,13.2" fill="#ffd966"/></svg>`,
 };
 
 const COTTAGE_SVG = `<svg viewBox="0 0 28 28"><rect x="5" y="13" width="18" height="11" fill="#fff3de" stroke="#7a4e32" stroke-width="1.5"/><polygon points="3,14 14,4 25,14" fill="#d46f55" stroke="#7a4e32" stroke-width="1.5"/><rect x="9" y="17" width="5" height="7" fill="#8f5b38"/><rect x="16" y="16" width="4.5" height="4.5" fill="#ffeeb3" stroke="#7a4e32" stroke-width="1.2"/></svg>`;
@@ -88,6 +94,9 @@ export class ShopModal {
     onUpgradeCottage: () => void;
     onBuyCoop: () => void;
     onBuyBarn: () => void;
+    onBuyAnimal?: (kind: 'duck' | 'bunny' | 'goat' | 'pig', cost: number) => void;
+    onBuyKalimba?: () => void;
+    onUpgradeCottageTier?: (tier: 2 | 3) => void;
     onClose: () => void;
   };
   public isOpen = false;
@@ -111,6 +120,9 @@ export class ShopModal {
       onUpgradeCottage: () => void;
       onBuyCoop: () => void;
       onBuyBarn: () => void;
+      onBuyAnimal?: (kind: 'duck' | 'bunny' | 'goat' | 'pig', cost: number) => void;
+      onBuyKalimba?: () => void;
+      onUpgradeCottageTier?: (tier: 2 | 3) => void;
       onClose: () => void;
     },
   ) {
@@ -285,6 +297,82 @@ export class ShopModal {
         if (!barnBuilt) this.callbacks.onBuyBarn();
       });
       this.listEl.appendChild(barnRow);
+
+      if (this.callbacks.onBuyKalimba) {
+        const kRow = document.createElement('div');
+        kRow.className = 'shop-item';
+        kRow.innerHTML = `
+          <div class="shop-item-icon" style="font-size:24px;">🎶</div>
+          <div class="shop-item-info">
+            <div class="shop-item-name">Pocket Kalimba</div>
+            <div class="shop-item-desc">Play warm pentatonic notes [K] · Delights villagers & pets!</div>
+          </div>
+          <button type="button" class="btn btn-amber shop-buy-btn" ${coins >= 100 ? '' : 'disabled'}>Buy · 100g</button>
+        `;
+        kRow.querySelector('button')!.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (coins >= 100) this.callbacks.onBuyKalimba?.();
+        });
+        this.listEl.appendChild(kRow);
+      }
+      if (this.callbacks.onUpgradeCottageTier && cottageUpgraded) {
+        const t2Row = document.createElement('div');
+        t2Row.className = 'shop-item shop-item-featured';
+        t2Row.innerHTML = `
+          <div class="shop-item-icon" style="font-size:24px;">🏡</div>
+          <div class="shop-item-info">
+            <div class="shop-item-name">Cottage Tier 2: Homestead Expansion</div>
+            <div class="shop-item-desc">14×12 room + Kitchen Nook + Exterior Paint! (600g + 20 Wood)</div>
+          </div>
+          <button type="button" class="btn btn-amber shop-buy-btn" ${coins >= 600 && inventory.wood >= 20 ? '' : 'disabled'}>Build · 600g</button>
+        `;
+        t2Row.querySelector('button')!.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.callbacks.onUpgradeCottageTier?.(2);
+        });
+        const t3Row = document.createElement('div');
+        t3Row.className = 'shop-item shop-item-featured';
+        t3Row.innerHTML = `
+          <div class="shop-item-icon" style="font-size:24px;">🏰</div>
+          <div class="shop-item-info">
+            <div class="shop-item-name">Cottage Tier 3: Grand Island Villa</div>
+            <div class="shop-item-desc">16×14 room + Loft & Flower Porch! (1500g + 35 Wood + 10 Iron)</div>
+          </div>
+          <button type="button" class="btn btn-amber shop-buy-btn" ${coins >= 1500 && inventory.wood >= 35 && (inventory.ores.iron ?? 0) >= 10 ? '' : 'disabled'}>Build · 1500g</button>
+        `;
+        t3Row.querySelector('button')!.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.callbacks.onUpgradeCottageTier?.(3);
+        });
+        this.listEl.append(t2Row, t3Row);
+      }
+
+      if (this.callbacks.onBuyAnimal) {
+        const extras: { kind: 'duck' | 'bunny' | 'goat' | 'pig'; icon: string; name: string; desc: string; cost: number; req: boolean }[] = [
+          { kind: 'duck', icon: '🦆', name: 'Coop Duck', desc: 'Drops Duck Eggs (50g) & Feathers (90g)', cost: 120, req: coopBuilt },
+          { kind: 'bunny', icon: '🐰', name: 'Fluffy Bunny', desc: 'Produces Angora Wool (110g)', cost: 140, req: coopBuilt },
+          { kind: 'goat', icon: '🐐', name: 'Barn Goat', desc: 'Goat Milk (75g) → Goat Cheese (165g)', cost: 180, req: barnBuilt },
+          { kind: 'pig', icon: '🐷', name: 'Truffle Pig', desc: 'Digs rare Golden Truffles (180g)', cost: 220, req: barnBuilt },
+        ];
+        for (const a of extras) {
+          const row = document.createElement('div');
+          const ok = a.req && coins >= a.cost;
+          row.className = 'shop-item';
+          row.innerHTML = `
+            <div class="shop-item-icon" style="font-size:24px;">${a.icon}</div>
+            <div class="shop-item-info">
+              <div class="shop-item-name">${a.name}</div>
+              <div class="shop-item-desc">${a.req ? a.desc : `Requires ${a.kind === 'duck' || a.kind === 'bunny' ? 'Chicken Coop' : 'Cozy Barn'}`}</div>
+            </div>
+            <button type="button" class="btn ${ok ? 'btn-amber' : 'btn-secondary'} shop-buy-btn" ${ok ? '' : 'disabled'}>Buy · ${a.cost}g</button>
+          `;
+          row.querySelector('.shop-buy-btn')!.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (ok) this.callbacks.onBuyAnimal?.(a.kind, a.cost);
+          });
+          this.listEl.appendChild(row);
+        }
+      }
 
       const coopRow = document.createElement('div');
       coopRow.className = 'shop-item shop-item-featured';

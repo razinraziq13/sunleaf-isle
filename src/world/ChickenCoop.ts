@@ -4,6 +4,7 @@ import type { GridCoord } from '../types';
 import type { TerrainGrid } from './TerrainGrid';
 
 interface ChickenEntity {
+  kind: 'chicken' | 'duck' | 'bunny';
   group: THREE.Group;
   wingL: THREE.Mesh;
   wingR: THREE.Mesh;
@@ -135,6 +136,7 @@ export class ChickenCoop {
     this.group.add(cg);
 
     this.chickens.push({
+      kind: 'chicken',
       group: cg,
       wingL,
       wingR,
@@ -190,6 +192,65 @@ export class ChickenCoop {
       }
     }
     return null;
+  }
+
+  public addExtraSpecies(ducks: number, bunnies: number): void {
+    if (!this.isBuilt) return;
+    const haveDucks = this.chickens.filter((c) => c.kind === 'duck').length;
+    const haveBunnies = this.chickens.filter((c) => c.kind === 'bunny').length;
+    for (let i = haveDucks; i < ducks; i++) this.spawnExtraCoopAnimal('duck', i);
+    for (let i = haveBunnies; i < bunnies; i++) this.spawnExtraCoopAnimal('bunny', i);
+  }
+
+  private spawnExtraCoopAnimal(kind: 'duck' | 'bunny', idx: number): void {
+    const g = new THREE.Group();
+    const isDuck = kind === 'duck';
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: isDuck ? 0xfbf8ee : 0xfff5fa,
+      roughness: isDuck ? 0.65 : 0.92,
+      flatShading: true,
+    });
+    const accentMat = new THREE.MeshStandardMaterial({ color: isDuck ? 0xf4a236 : 0xffb3c6, roughness: 0.72 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(isDuck ? 0.36 : 0.34, 0.28, isDuck ? 0.44 : 0.4), bodyMat);
+    body.position.y = 0.22;
+    body.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(isDuck ? 0.16 : 0.17, 8, 7), bodyMat);
+    head.position.set(0, 0.42, 0.16);
+    if (isDuck) {
+      const bill = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.14), accentMat);
+      bill.position.set(0, 0.39, 0.32);
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.28), bodyMat);
+      wingL.position.set(-0.2, 0.24, 0);
+      const wingR = wingL.clone();
+      wingR.position.x = 0.2;
+      g.add(body, head, bill, wingL, wingR);
+      const gx = this.anchor.gx + 1 + (idx % 3);
+      const gz = this.anchor.gz + 3 + (idx % 2);
+      const w = this.terrain.gridToWorld(gx, gz);
+      const pos = new THREE.Vector3(w.wx, this.terrain.getSurfaceY(gx, gz), w.wz);
+      g.position.copy(pos);
+      groundShadow(g, 0.65, 0.65);
+      this.group.add(g);
+      this.chickens.push({ kind: 'duck', group: g, wingL, wingR, pos, target: pos.clone(), waitTimer: 2, hopAnim: 0, facing: 0, phase: idx * 1.7 + 0.5 });
+    } else {
+      const earL = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.18, 4, 6), bodyMat);
+      earL.position.set(-0.07, 0.63, 0.14);
+      const earR = earL.clone();
+      earR.position.x = 0.07;
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), bodyMat);
+      tail.position.set(0, 0.22, -0.22);
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), bodyMat);
+      const wingR = wingL.clone();
+      g.add(body, head, earL, earR, tail, wingL, wingR);
+      const gx = this.anchor.gx + (idx % 3);
+      const gz = this.anchor.gz + 4;
+      const w = this.terrain.gridToWorld(gx, gz);
+      const pos = new THREE.Vector3(w.wx, this.terrain.getSurfaceY(gx, gz), w.wz);
+      g.position.copy(pos);
+      groundShadow(g, 0.6, 0.6);
+      this.group.add(g);
+      this.chickens.push({ kind: 'bunny', group: g, wingL, wingR, pos, target: pos.clone(), waitTimer: 1.5, hopAnim: 0, facing: 0, phase: idx * 2.1 + 1.0 });
+    }
   }
 
   public petNearest(pos: THREE.Vector3): THREE.Vector3 | null {

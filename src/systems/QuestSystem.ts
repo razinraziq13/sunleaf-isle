@@ -1,29 +1,64 @@
 import type { CropType, DailyQuest, FishType, InventoryState, NpcId } from '../types';
 import { CROP_DEFS, FISH_DEFS, FISH_ORDER } from './ShopSystem';
 
-export const NPC_META: Record<NpcId, { name: string; role: string; greeting: string; thanksLine: string }> = {
+export const NPC_META: Record<NpcId, { name: string; role: string; greeting: string; thanksLine: string; favGift: string }> = {
   milo: {
     name: 'Milo',
     role: 'Farmer Neighbor',
     greeting: 'Fine soil today! Keep watering your crops before bed and they will flourish.',
     thanksLine: 'Whoa, these look fresh from the garden! Thanks a ton, neighbor!',
+    favGift: 'Pumpkin & Turnip',
   },
   pip: {
     name: 'Pip',
     role: 'Shopkeeper',
     greeting: 'Welcome to Sunleaf Market! Fresh seeds and cozy village decor right this way.',
     thanksLine: 'Top quality! Happy to stock these for the island. Here are your coins!',
+    favGift: 'Strawberry',
   },
   luna: {
     name: 'Luna',
     role: 'Shoreline Angler',
     greeting: 'The waves sound so peaceful today. Cast near the beach and watch for the "!" splash!',
     thanksLine: 'Ooh, what a lovely catch! The sea really loves you today!',
+    favGift: 'Fresh Fish',
+  },
+  hana: {
+    name: 'Ms. Hana',
+    role: 'School Teacher',
+    greeting: 'The kids love watching butterflies drift past the schoolhouse clocktower!',
+    thanksLine: 'What a thoughtful gift! The classroom will treasure this!',
+    favGift: 'Apple & Berry',
+  },
+  idris: {
+    name: 'Mr. Idris',
+    role: 'Town Librarian',
+    greeting: 'Quiet pages and warm tea—step into the library anytime to browse island lore.',
+    thanksLine: 'Splendid! I shall press a bookmark right beside my notes.',
+    favGift: 'Yam & Coffee',
+  },
+  flora: {
+    name: 'Flora',
+    role: 'Island Florist',
+    greeting: 'Petals brighten every doorstep! Place Flower Beds near Bee Houses for bonus honey.',
+    thanksLine: 'Oh, it smells simply radiant! Thank you so very much!',
+    favGift: 'Strawberry & Melon',
   },
 };
 
+export const ALL_NPC_IDS: NpcId[] = ['milo', 'pip', 'luna', 'hana', 'idris', 'flora'];
+
+export const HEART_EVENT_REWARDS: Record<NpcId, { heart3: string; heart5: string }> = {
+  milo: { heart3: 'Gift: 100g Farmer Bonus', heart5: 'Gift: Cozy Rug Furniture' },
+  pip: { heart3: 'Gift: 120g Market Rebate', heart5: 'Gift: Bookshelf Furniture' },
+  luna: { heart3: 'Gift: 110g Tide Bonus', heart5: 'Gift: Explorer Hat' },
+  hana: { heart3: 'Gift: 100g Classroom Grant', heart5: 'Gift: Flower Crown Hat' },
+  idris: { heart3: 'Gift: 125g Archivist Stipend', heart5: 'Gift: Floor Lamp Furniture' },
+  flora: { heart3: 'Gift: 115g Blossom Bonus', heart5: 'Gift: Potted Plant Furniture' },
+};
+
 export class QuestSystem {
-  public friendship: Record<NpcId, number> = { milo: 0, pip: 0, luna: 0 };
+  public friendship: Record<NpcId, number> = { milo: 0, pip: 0, luna: 0, hana: 0, idris: 0, flora: 0 };
   public dailyQuests: Record<NpcId, DailyQuest>;
 
   constructor() {
@@ -31,6 +66,9 @@ export class QuestSystem {
       milo: this.generateQuest('milo', 1),
       pip: this.generateQuest('pip', 1),
       luna: this.generateQuest('luna', 1),
+      hana: this.generateQuest('hana', 1),
+      idris: this.generateQuest('idris', 1),
+      flora: this.generateQuest('flora', 1),
     };
   }
 
@@ -43,8 +81,11 @@ export class QuestSystem {
       milo: Math.min(5, Math.max(0, friendship?.milo ?? 0)),
       pip: Math.min(5, Math.max(0, friendship?.pip ?? 0)),
       luna: Math.min(5, Math.max(0, friendship?.luna ?? 0)),
+      hana: Math.min(5, Math.max(0, friendship?.hana ?? 0)),
+      idris: Math.min(5, Math.max(0, friendship?.idris ?? 0)),
+      flora: Math.min(5, Math.max(0, friendship?.flora ?? 0)),
     };
-    for (const id of ['milo', 'pip', 'luna'] as NpcId[]) {
+    for (const id of ALL_NPC_IDS) {
       const q = savedQuests?.[id];
       if (q && q.day === currentDay && q.npcId === id) {
         this.dailyQuests[id] = { ...q };
@@ -55,7 +96,7 @@ export class QuestSystem {
   }
 
   public ensureQuestsForDay(day: number): void {
-    for (const id of ['milo', 'pip', 'luna'] as NpcId[]) {
+    for (const id of ALL_NPC_IDS) {
       if (!this.dailyQuests[id] || this.dailyQuests[id].day !== day) {
         this.dailyQuests[id] = this.generateQuest(id, day);
       }
@@ -111,6 +152,16 @@ export class QuestSystem {
         completed: false,
         prompt: 'Restocking the stand — need 2 Turnips!',
       };
+    }
+
+    if (npcId === 'hana') {
+      return { npcId, day, itemKind: 'crop', itemId: 'turnip', required: 1, rewardCoins: 55, completed: false, prompt: 'Bring 1 Turnip for our school gardening lesson!' };
+    }
+    if (npcId === 'idris') {
+      return { npcId, day, itemKind: 'crop', itemId: 'yam', required: 1, rewardCoins: 95, completed: false, prompt: 'An Autumn Yam would pair wonderfully with late-night reading.' };
+    }
+    if (npcId === 'flora') {
+      return { npcId, day, itemKind: 'crop', itemId: 'strawberry', required: 1, rewardCoins: 75, completed: false, prompt: 'Could you spare 1 Strawberry for a pastel bouquet?' };
     }
 
     // Luna

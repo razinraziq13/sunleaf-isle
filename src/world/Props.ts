@@ -52,6 +52,7 @@ export class PropsManager {
   public readonly cafeCenterWorld = new THREE.Vector3();
   public readonly floraCenterWorld = new THREE.Vector3();
   public readonly libraryDoorWorld = new THREE.Vector3();
+  public readonly schoolDoorWorld = new THREE.Vector3();
   public readonly townBenchTiles: GridCoord[] = [];
   public readonly caveDoorWorld = new THREE.Vector3();
   public readonly museumDoorWorld = new THREE.Vector3();
@@ -142,6 +143,8 @@ export class PropsManager {
 
   private tentMeshGroup!: THREE.Group;
   private cottageMeshGroup!: THREE.Group;
+  private cottageTierFn?: (tier: 1 | 2 | 3) => void;
+  private cottagePaintFn?: (roof: string, wall: string) => void;
   private cottageWindowMat!: THREE.MeshStandardMaterial;
   private pineMat1!: THREE.MeshStandardMaterial;
   private pineMat2!: THREE.MeshStandardMaterial;
@@ -176,6 +179,8 @@ export class PropsManager {
     const cottage = buildCottage(terrain, layout.tentAnchor);
     this.tentMeshGroup = tent.group;
     this.cottageMeshGroup = cottage.group;
+    this.cottageTierFn = cottage.setTier;
+    this.cottagePaintFn = cottage.setPaint;
     this.cottageChimneyWorld.copy(cottage.chimney);
     this.cottageWindowMat = cottage.windowMat;
     this.lanterns.push(tent.lantern, cottage.lantern);
@@ -424,6 +429,12 @@ export class PropsManager {
     return dx * dx + dz * dz <= 2.4 * 2.4;
   }
 
+  public isNearSchool(pos: THREE.Vector3): boolean {
+    const dx = pos.x - this.schoolDoorWorld.x;
+    const dz = pos.z - this.schoolDoorWorld.z;
+    return dx * dx + dz * dz <= 2.4 * 2.4;
+  }
+
   public getTownBenchTiles(): GridCoord[] {
     return this.townBenchTiles;
   }
@@ -568,6 +579,14 @@ export class PropsManager {
     this.isCottageUpgraded = upgraded;
     this.tentMeshGroup.visible = !upgraded;
     this.cottageMeshGroup.visible = upgraded;
+  }
+
+  public setCottageTier(tier: 1 | 2 | 3): void {
+    this.cottageTierFn?.(tier);
+  }
+
+  public setCottagePaint(roofColor: string, wallColor: string): void {
+    this.cottagePaintFn?.(roofColor, wallColor);
   }
 
   public applySeasonPalette(palette: SeasonPalette): void {
@@ -797,16 +816,20 @@ export class PropsManager {
     walls.receiveShadow = true;
 
     const roofShape = new THREE.Shape();
-    roofShape.moveTo(-1.08, 0);
-    roofShape.lineTo(1.08, 0);
-    roofShape.lineTo(0, 0.8);
+    roofShape.moveTo(-1.18, 0);
+    roofShape.lineTo(1.18, 0);
+    roofShape.lineTo(0, 0.86);
     roofShape.closePath();
-    const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 1.84, bevelEnabled: false });
-    roofGeo.translate(0, 0, -0.92);
+    const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 2.04, bevelEnabled: false });
+    roofGeo.translate(0, 0, -1.02);
     const roof = new THREE.Mesh(roofGeo, roofMat);
     roof.position.set(0, 1.02, 0);
     roof.castShadow = true;
 
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xa09589, roughness: 0.92, flatShading: true });
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.62, 0.28), stoneMat);
+    chimney.position.set(0.54, 1.62, -0.35);
+    chimney.castShadow = true;
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.65, 0.08), doorMat);
     door.position.set(-0.28, 0.32, 0.78);
     const win = new THREE.Mesh(
@@ -816,9 +839,16 @@ export class PropsManager {
     win.position.set(0.38, 0.58, 0.78);
     const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.4, 0.06), trimMat);
     winFrame.position.set(0.38, 0.58, 0.77);
+    const flowerBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.18), trimMat);
+    flowerBox.position.set(0.38, 0.36, 0.84);
+    const blooms = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.12, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xff92ad, roughness: 0.76 }),
+    );
+    blooms.position.set(0.38, 0.46, 0.84);
 
     dressFacade(g, .38, .34, .82);
-    g.add(walls, roof, door, winFrame, win);
+    g.add(walls, roof, chimney, door, winFrame, win, flowerBox, blooms);
     this.group.add(g);
   }
 
@@ -1094,6 +1124,7 @@ export class PropsManager {
 
     const g = new THREE.Group();
     g.position.set(cx, y, cz);
+    this.schoolDoorWorld.set(cx, y, cz + 1.0);
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xfff3dc, roughness: 0.85, flatShading: true });
     const brickMat = new THREE.MeshStandardMaterial({ color: 0xb95f4a, roughness: 0.9, flatShading: true });
     const roofMat = new THREE.MeshStandardMaterial({ map: texture('shingles'), color: 0xc94e43, roughness: 0.78, flatShading: true });

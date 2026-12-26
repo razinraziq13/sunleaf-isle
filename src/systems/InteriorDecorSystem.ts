@@ -272,6 +272,40 @@ export class InteriorDecorSystem {
       return { mesh: g };
     }
 
+    if (id === 'welcomeWreath') {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16), mkMat(0x56964b));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.06;
+      const bow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.14), mkMat(0xe65f4b));
+      bow.position.set(0, 0.1, 0.3);
+      g.add(ring, bow);
+      return { mesh: g };
+    }
+
+    if (id === 'starryRug') {
+      const rug = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.04, 1.18), mkMat(0x283663));
+      rug.position.y = 0.02;
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), new THREE.MeshStandardMaterial({ color: 0xffd966, emissive: 0xffc845, emissiveIntensity: 0.45 }));
+      star.scale.set(1, 0.25, 1);
+      star.position.y = 0.05;
+      g.add(rug, star);
+      return { mesh: g };
+    }
+
+    if (id === 'celestialLamp') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.1, 10), mkMat(0x303b66));
+      base.position.y = 0.05;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.25, 6), mkMat(0xf4c95d));
+      pole.position.y = 0.68;
+      const orbMat = new THREE.MeshStandardMaterial({ color: 0xe6f2ff, emissive: 0x8cc8ff, emissiveIntensity: 1.0 });
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 1), orbMat);
+      orb.position.y = 1.38;
+      const pl = new THREE.PointLight(0x9cd0ff, 2.2, 8, 1.5);
+      pl.position.y = 1.38;
+      g.add(base, pole, orb, pl);
+      return { mesh: g };
+    }
+
     // Brick Fireplace
     const brick = mkMat(0xb05d47);
     const mantle = mkMat(0x7c4e32);

@@ -78,6 +78,7 @@ export class HUD {
       onOpenBackpack: () => void;
       onOpenJournal: () => void;
       onToggleMap: () => void;
+      onTogglePhoto: () => void;
       onToggleMute: () => void;
       onToggleDecorMode: () => void;
       onExitInterior: () => void;
@@ -134,6 +135,7 @@ export class HUD {
           <button type="button" class="buy-seed-btn" id="quick-shop-btn" title="Open Village Shop">Shop</button>
           <button type="button" class="icon-btn" id="journal-toggle-btn" title="Collection Journal [J]" aria-label="Open Collection Journal">📖</button>
           <button type="button" class="icon-btn" id="map-toggle-btn" title="Island Map [M]" aria-label="Toggle Island Map">🗺️</button>
+          <button type="button" class="icon-btn" id="photo-toggle-btn" title="Photo Mode [P]" aria-label="Open Photo Mode">📷</button>
           <button type="button" class="icon-btn" id="mute-toggle-btn" title="Mute / Unmute Audio" aria-label="Toggle audio mute">🔊</button>
           <button type="button" class="icon-btn" id="controls-toggle-btn" title="Toggle Controls Hint" aria-label="Toggle controls hint">?</button>
           <button type="button" class="icon-btn" id="pause-btn" title="Pause [Esc]" aria-label="Pause game">⚙</button>
@@ -220,6 +222,10 @@ export class HUD {
     top.querySelector('#map-toggle-btn')!.addEventListener('click', (e) => {
       e.stopPropagation();
       callbacks.onToggleMap();
+    });
+    top.querySelector('#photo-toggle-btn')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onTogglePhoto();
     });
     this.muteBtnEl.addEventListener('click', (e) => {
       e.stopPropagation();

@@ -49,7 +49,7 @@ interface FishShadow {
 }
 
 interface Critter {
-  kind: 'bunny' | 'duck';
+  kind: 'bunny' | 'duck' | 'deer' | 'squirrel' | 'crab' | 'seagull' | 'fox' | 'frog';
   group: THREE.Group;
   homeTile: GridCoord;
   pos: THREE.Vector3;
@@ -78,6 +78,133 @@ export class WildlifeSystem {
     this.buildGroundBugs();
     this.buildFishShadows();
     this.buildCritters();
+    this.buildBiomeWildlife();
+  }
+
+  private buildBiomeWildlife(): void {
+    const off = Math.floor((this.terrain.size - 128) / 2);
+    const spawn = (kind: Critter['kind'], gx: number, gz: number) => {
+      const tx = gx + off;
+      const tz = gz + off;
+      const safe = this.terrain.findNearestWalkableTile(tx, tz);
+      const { wx, wz } = this.terrain.gridToWorld(safe.gx, safe.gz);
+      const y = this.terrain.getSurfaceY(safe.gx, safe.gz);
+      const g = new THREE.Group();
+      if (kind === 'deer') {
+        const mat = new THREE.MeshStandardMaterial({ color: 0xb87a4b, roughness: 0.85, flatShading: true });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.85), mat);
+        body.position.y = 0.62;
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.46, 0.22), mat);
+        neck.position.set(0, 0.92, 0.34);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.32), mat);
+        head.position.set(0, 1.15, 0.44);
+        const antMat = new THREE.MeshStandardMaterial({ color: 0x6e4f35 });
+        for (const sx of [-0.1, 0.1]) {
+          const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.28, 5), antMat);
+          ant.position.set(sx, 1.34, 0.38);
+          ant.rotation.z = sx > 0 ? -0.35 : 0.35;
+          g.add(ant);
+        }
+        g.add(body, neck, head);
+      } else if (kind === 'squirrel') {
+        const mat = new THREE.MeshStandardMaterial({ color: 0x9e5f34, roughness: 0.88, flatShading: true });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), mat);
+        body.position.y = 0.18;
+        const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.2, 4, 6), mat);
+        tail.position.set(0, 0.32, -0.18);
+        tail.rotation.x = -0.5;
+        g.add(body, tail);
+      } else if (kind === 'crab') {
+        const mat = new THREE.MeshStandardMaterial({ color: 0xe85a48, roughness: 0.6, flatShading: true });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.24), mat);
+        body.position.y = 0.1;
+        for (const sx of [-0.22, 0.22]) {
+          const claw = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), mat);
+          claw.position.set(sx, 0.14, 0.12);
+          g.add(claw);
+        }
+        g.add(body);
+      } else if (kind === 'seagull') {
+        const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.42), white);
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 0.18), white);
+        wingL.position.set(-0.28, 0.04, 0);
+        const wingR = wingL.clone();
+        wingR.position.x = 0.28;
+        g.add(body, wingL, wingR);
+      } else if (kind === 'fox') {
+        const orange = new THREE.MeshStandardMaterial({ color: 0xd96b27, roughness: 0.85, flatShading: true });
+        const white = new THREE.MeshStandardMaterial({ color: 0xfff8eb });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.3, 0.66), orange);
+        body.position.y = 0.3;
+        const head = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.34, 4), orange);
+        head.rotation.x = Math.PI / 2;
+        head.position.set(0, 0.44, 0.42);
+        const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.28, 4, 6), orange);
+        tail.position.set(0, 0.3, -0.4);
+        tail.rotation.x = 1.1;
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), white);
+        tip.position.set(0, 0.38, -0.58);
+        g.add(body, head, tail, tip);
+      } else {
+        // frog
+        const green = new THREE.MeshStandardMaterial({ color: 0x57b847, roughness: 0.6, flatShading: true });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 6), green);
+        body.scale.set(1.15, 0.78, 1.0);
+        body.position.y = 0.11;
+        g.add(body);
+      }
+      const startY = kind === 'seagull' ? y + 4.8 : y;
+      const pos = new THREE.Vector3(wx, startY, wz);
+      g.position.copy(pos);
+      if (kind !== 'seagull') groundShadow(g, 0.55, 0.55);
+      this.group.add(g);
+      this.critters.push({
+        kind,
+        group: g,
+        homeTile: safe,
+        pos,
+        facing: Math.random() * Math.PI * 2,
+        state: 'idle',
+        timer: 1.5 + Math.random() * 2.5,
+        target: null,
+        hopPhase: Math.random() * 6,
+      });
+    };
+
+    // Pine Woods
+    spawn('deer', 28, 28);
+    spawn('deer', 43, 24);
+    spawn('squirrel', 35, 22);
+    // Golden Coast
+    spawn('crab', 36, 97);
+    spawn('crab', 74, 96);
+    spawn('seagull', 58, 102);
+    spawn('seagull', 78, 98);
+    // Wildflower Meadow / Riverlands
+    spawn('fox', 99, 55);
+    spawn('fox', 104, 68);
+    spawn('frog', 94, 62);
+    spawn('frog', 84, 72);
+  }
+
+  public getPhotoSubjects(): { id: string; label: string; reward: number; pos: THREE.Vector3 }[] {
+    const meta: Record<Critter['kind'], { label: string; reward: number }> = {
+      bunny: { label: 'Meadow Bunny', reward: 40 },
+      duck: { label: 'River Duck', reward: 40 },
+      deer: { label: 'Woodland Deer', reward: 75 },
+      squirrel: { label: 'Pine Squirrel', reward: 55 },
+      crab: { label: 'Sand Crab', reward: 50 },
+      seagull: { label: 'Coastal Seagull', reward: 60 },
+      fox: { label: 'Red Fox', reward: 80 },
+      frog: { label: 'Pond Frog', reward: 50 },
+    };
+    return this.critters.map((c) => ({
+      id: `wildlife_${c.kind}`,
+      label: meta[c.kind].label,
+      reward: meta[c.kind].reward,
+      pos: c.pos,
+    }));
   }
 
   private buildButterflies(): void {
@@ -494,8 +621,19 @@ export class WildlifeSystem {
       f.tail.rotation.y = Math.sin(elapsed * 8.5 + f.phase) * 0.32;
     }
 
-    // Hopping bunnies & waddling ducks
+    // Hopping bunnies, ducks & biome wildlife
     for (const c of this.critters) {
+      if (c.kind === 'seagull') {
+        const ang = elapsed * 0.45 + c.hopPhase;
+        const hw = this.terrain.gridToWorld(c.homeTile.gx, c.homeTile.gz);
+        const nx = hw.wx + Math.cos(ang) * 7.5;
+        const nz = hw.wz + Math.sin(ang) * 5.2;
+        c.pos.set(nx, 4.8 + Math.sin(elapsed * 2 + c.hopPhase) * 0.35, nz);
+        c.group.position.copy(c.pos);
+        c.group.rotation.y = Math.atan2(-Math.sin(ang), Math.cos(ang));
+        c.group.rotation.z = 0.16;
+        continue;
+      }
       const distToPlayer = Math.hypot(playerPos.x - c.pos.x, playerPos.z - c.pos.z);
       if (distToPlayer < 2.6 && c.state !== 'scurry') {
         const flee = this.pickCritterTarget(c, playerPos);

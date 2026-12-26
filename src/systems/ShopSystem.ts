@@ -132,9 +132,9 @@ export interface RecipeDef {
   ingredients: RecipeIngredient[];
 }
 
-export const CROP_ORDER: CropType[] = ['turnip', 'strawberry', 'pumpkin'];
+export const CROP_ORDER: CropType[] = ['turnip', 'strawberry', 'pumpkin', 'melon', 'yam', 'frostberry'];
 export const DECOR_ORDER: DecorKind[] = ['fence', 'path', 'flowerBed', 'bench', 'lantern'];
-export const INDOOR_ORDER: IndoorFurnitureId[] = ['rug', 'table', 'bookshelf', 'pottedPlant', 'floorLamp', 'fireplace'];
+export const INDOOR_ORDER: IndoorFurnitureId[] = ['rug', 'table', 'bookshelf', 'pottedPlant', 'floorLamp', 'fireplace', 'welcomeWreath', 'celestialLamp', 'starryRug'];
 export const FISH_ORDER: FishType[] = [
   'minnow',
   'riverTrout',
@@ -150,10 +150,12 @@ export const FISH_ORDER: FishType[] = [
   'clownfish',
   'mantaRay',
   'parrotfish',
+  'moonfish',
+  'lanternSquid',
 ];
 export const BUG_ORDER: BugId[] = ['monarch', 'blueMorpho', 'ladybug', 'firefly', 'goldenBeetle'];
 export const ORE_ORDER: OreId[] = ['stone', 'copper', 'iron', 'gold', 'amethyst', 'emerald'];
-export const SNACK_ORDER: SnackId[] = ['bread', 'coffee', 'berryTart'];
+export const SNACK_ORDER: SnackId[] = ['bread', 'coffee', 'berryTart', 'petTreat'];
 export const MACHINE_ORDER: MachineKind[] = [
   'copperSprinkler',
   'ironSprinkler',
@@ -173,8 +175,18 @@ export const ARTISAN_ORDER: ArtisanProductId[] = [
   'berryPreserves',
   'pumpkinPreserves',
   'fruitPreserves',
+  'artisanFlour',
+  'duckEgg',
+  'duckFeather',
+  'goatMilk',
+  'goatCheese',
+  'truffle',
+  'angoraWool',
 ];
-export const CURIOSITY_ORDER: CuriosityId[] = ['apple', 'orange', 'egg', 'coconut', 'pearlShell', 'fossil', 'shinyShell'];
+export const CURIOSITY_ORDER: CuriosityId[] = [
+  'apple', 'orange', 'egg', 'coconut', 'pearlShell', 'fossil', 'shinyShell',
+  'ancientRelic', 'ancientCoin', 'blueRose', 'goldTulip', 'sunsetLily',
+];
 export const DISH_ORDER: DishId[] = ['turnipSoup', 'omelette', 'strawberryJam', 'grilledKoi', 'pumpkinPie'];
 
 export const BIOME_LABELS: Record<WaterBiome, string> = {
@@ -187,13 +199,22 @@ export const BIOME_LABELS: Record<WaterBiome, string> = {
 
 export const CROP_DEFS: Record<CropType, CropDef> = {
   turnip: {
-    id: 'turnip', name: 'Turnip', seedPrice: 10, growDays: 1, sellPrice: 25, regrows: false, icon: 'turnip', description: 'Fast sprout · 1 day',
+    id: 'turnip', name: 'Turnip', seedPrice: 10, growDays: 1, sellPrice: 25, regrows: false, icon: 'turnip', description: 'Spring fast sprout · 1 day',
   },
   strawberry: {
-    id: 'strawberry', name: 'Strawberry', seedPrice: 25, growDays: 2, sellPrice: 45, regrows: true, icon: 'strawberry', description: '2 days · Regrows!',
+    id: 'strawberry', name: 'Strawberry', seedPrice: 25, growDays: 2, sellPrice: 45, regrows: true, icon: 'strawberry', description: 'Spring · 2 days · Regrows!',
   },
   pumpkin: {
-    id: 'pumpkin', name: 'Pumpkin', seedPrice: 40, growDays: 3, sellPrice: 110, regrows: false, icon: 'pumpkin', description: 'Big harvest · 3 days',
+    id: 'pumpkin', name: 'Pumpkin', seedPrice: 40, growDays: 3, sellPrice: 110, regrows: false, icon: 'pumpkin', description: 'Autumn big harvest · 3 days',
+  },
+  melon: {
+    id: 'melon', name: 'Melon', seedPrice: 45, growDays: 3, sellPrice: 135, regrows: false, icon: 'melon', description: 'Summer sweet melon · 3 days',
+  },
+  yam: {
+    id: 'yam', name: 'Yam', seedPrice: 30, growDays: 2, sellPrice: 75, regrows: false, icon: 'yam', description: 'Autumn hearty yam · 2 days',
+  },
+  frostberry: {
+    id: 'frostberry', name: 'Frostberry', seedPrice: 35, growDays: 2, sellPrice: 95, regrows: true, icon: 'frostberry', description: 'Winter hardy · Grows in snow!',
   },
 };
 
@@ -212,6 +233,9 @@ export const INDOOR_DEFS: Record<IndoorFurnitureId, IndoorFurnitureDef> = {
   pottedPlant: { id: 'pottedPlant', name: 'Potted Plant', shortName: 'Plant', price: 25, blocksWalking: true, isFloorLayer: false, description: 'Terracotta leafy friend' },
   floorLamp: { id: 'floorLamp', name: 'Floor Lamp', shortName: 'Lamp', price: 40, blocksWalking: true, isFloorLayer: false, description: 'Casts a warm room glow' },
   fireplace: { id: 'fireplace', name: 'Brick Fireplace', shortName: 'Hearth', price: 80, blocksWalking: true, isFloorLayer: false, description: 'Crackling flickering fire' },
+  welcomeWreath: { id: 'welcomeWreath', name: 'Welcome Wreath', shortName: 'Wreath', price: 65, blocksWalking: false, isFloorLayer: true, description: 'Earned from Starter Checklist!' },
+  celestialLamp: { id: 'celestialLamp', name: 'Celestial Star Lamp', shortName: 'Star Lamp', price: 110, blocksWalking: true, isFloorLayer: false, description: 'Glowing moonlit merchant decor' },
+  starryRug: { id: 'starryRug', name: 'Starry Velvet Rug', shortName: 'Star Rug', price: 95, blocksWalking: false, isFloorLayer: true, description: 'Deep indigo carpet with golden stars' },
 };
 
 export const FISH_DEFS: Record<FishType, FishDef> = {
@@ -234,6 +258,9 @@ export const FISH_DEFS: Record<FishType, FishDef> = {
   clownfish: { id: 'clownfish', name: 'Clownfish', biome: 'reef', sellPrice: 65, weight: 54, color: '#ff8a3d' },
   mantaRay: { id: 'mantaRay', name: 'Manta Ray', biome: 'reef', sellPrice: 145, weight: 30, color: '#456f9e', isRare: true },
   parrotfish: { id: 'parrotfish', name: 'Rainbow Parrotfish', biome: 'reef', sellPrice: 210, weight: 16, color: '#38d3b8', isRare: true },
+  // Nocturnal Lighthouse Ocean Fish (available at twilight/night after Lighthouse is built!)
+  moonfish: { id: 'moonfish', name: 'Moonfish', biome: 'ocean', sellPrice: 185, weight: 14, color: '#bcd6ff', isRare: true },
+  lanternSquid: { id: 'lanternSquid', name: 'Lantern Squid', biome: 'ocean', sellPrice: 230, weight: 10, color: '#ffd97a', isRare: true },
 };
 
 export const BUG_DEFS: Record<BugId, BugDef> = {
@@ -257,6 +284,7 @@ export const SNACK_DEFS: Record<SnackId, SnackDef> = {
   bread: { id: 'bread', name: 'Warm Bread', price: 15, energyRestore: 25, icon: '🥖', description: 'Soft crust · +25 Energy' },
   coffee: { id: 'coffee', name: 'Cozy Coffee', price: 25, energyRestore: 35, icon: '☕', description: 'Fresh roast · +35 Energy' },
   berryTart: { id: 'berryTart', name: 'Berry Tart', price: 45, energyRestore: 60, icon: '🧁', description: 'Sweet treat · +60 Energy' },
+  petTreat: { id: 'petTreat', name: 'Pet Treat', price: 20, energyRestore: 10, icon: '🦴', description: 'Feed to your pet for +1 Heart!' },
 };
 
 export const MACHINE_DEFS: Record<MachineKind, MachineDef> = {
@@ -297,6 +325,13 @@ export const ARTISAN_DEFS: Record<ArtisanProductId, ArtisanDef> = {
   berryPreserves: { id: 'berryPreserves', name: 'Artisan Berry Jam', sellPrice: 99, energyRestore: 45, icon: '🍓', description: 'Rich jarred strawberry jam (2.2× value) · +45⚡' },
   pumpkinPreserves: { id: 'pumpkinPreserves', name: 'Pumpkin Preserves', sellPrice: 242, energyRestore: 70, icon: '🎃', description: 'Spiced pumpkin jar (2.2× value) · +70⚡' },
   fruitPreserves: { id: 'fruitPreserves', name: 'Orchard Fruit Jam', sellPrice: 40, energyRestore: 25, icon: '🍑', description: 'Sweet orchard preserves (2.2× value) · +25⚡' },
+  artisanFlour: { id: 'artisanFlour', name: 'Artisan Flour', sellPrice: 145, icon: '🌾', description: 'Stone-milled in your Farm Windmill!' },
+  duckEgg: { id: 'duckEgg', name: 'Duck Egg', sellPrice: 50, energyRestore: 20, icon: '🥚', description: 'Rich speckled egg from your farm duck · +20⚡' },
+  duckFeather: { id: 'duckFeather', name: 'Duck Feather', sellPrice: 90, icon: '🪶', description: 'Iridescent emerald feather shed by a happy duck' },
+  goatMilk: { id: 'goatMilk', name: 'Goat Milk', sellPrice: 75, energyRestore: 30, icon: '🥛', description: 'Sweet milk · Press into Goat Cheese! · +30⚡' },
+  goatCheese: { id: 'goatCheese', name: 'Goat Cheese', sellPrice: 165, energyRestore: 65, icon: '🧀', description: 'Tangy artisan wheel from Goat Milk · +65⚡' },
+  truffle: { id: 'truffle', name: 'Golden Truffle', sellPrice: 180, icon: '🍄', description: 'Rare earthy delicacy found by your truffle pig!' },
+  angoraWool: { id: 'angoraWool', name: 'Angora Wool', sellPrice: 110, icon: '🧶', description: 'Cloud-soft fleece brushed from a fluffy bunny' },
 };
 
 export const CURIOSITY_DEFS: Record<CuriosityId, CuriosityDef> = {
@@ -307,6 +342,11 @@ export const CURIOSITY_DEFS: Record<CuriosityId, CuriosityDef> = {
   pearlShell: { id: 'pearlShell', name: 'Glowing Pearl Shell', sellPrice: 95, icon: '🦪', description: 'Iridescent treasure from Reef beach' },
   fossil: { id: 'fossil', name: 'Ancient Fossil', sellPrice: 55, icon: '🦴', description: 'Spiral relic dug from the meadow' },
   shinyShell: { id: 'shinyShell', name: 'Shiny Shell', sellPrice: 40, icon: '🐚', description: 'Pearlescent treasure found in sand' },
+  ancientRelic: { id: 'ancientRelic', name: 'Ancient Relic', sellPrice: 140, icon: '🏺', description: 'Lost sunleaf idol found with the Treasure Detector' },
+  ancientCoin: { id: 'ancientCoin', name: 'Ancient Coin', sellPrice: 95, icon: '🪙', description: 'Gleaming heirloom coin buried near the shore' },
+  blueRose: { id: 'blueRose', name: 'Blue Rose', sellPrice: 125, icon: '🌹', description: 'Rare hybrid flower · boosts nearby Bee Houses!' },
+  goldTulip: { id: 'goldTulip', name: 'Gold Tulip', sellPrice: 135, icon: '🌷', description: 'Rare sunlit hybrid · boosts nearby Bee Houses!' },
+  sunsetLily: { id: 'sunsetLily', name: 'Sunset Lily', sellPrice: 150, icon: '🌺', description: 'Rare coral hybrid · boosts nearby Bee Houses!' },
 };
 
 export const DISH_DEFS: Record<DishId, DishDef> = {
@@ -369,8 +409,16 @@ export function cookRecipe(recipe: RecipeDef, inv: InventoryState): boolean {
   return true;
 }
 
-export function rollFishForBiome(biome: WaterBiome, isGoldRod: boolean): FishType {
-  const pool = FISH_ORDER.filter((id) => FISH_DEFS[id].biome === biome);
+export function rollFishForBiome(
+  biome: WaterBiome,
+  isGoldRod: boolean,
+  allowNocturnalOcean = false,
+): FishType {
+  const pool = FISH_ORDER.filter((id) => {
+    if (FISH_DEFS[id].biome !== biome) return false;
+    if (!allowNocturnalOcean && (id === 'moonfish' || id === 'lanternSquid')) return false;
+    return true;
+  });
   const weighted = pool.map((id) => {
     const def = FISH_DEFS[id];
     const w = def.isRare && isGoldRod ? def.weight * 2.2 : def.weight;

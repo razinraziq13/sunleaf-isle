@@ -10,9 +10,13 @@ export type ZoneId =
   | 'cottage'
   | 'museum'
   | 'cave'
-  | 'reef';
+  | 'reef'
+  | 'library'
+  | 'school'
+  | 'bakery'
+  | 'skyIslet';
 
-export type SceneMode = 'outdoor' | 'interior' | 'cave' | 'museum' | 'reef';
+export type SceneMode = 'outdoor' | 'interior' | 'cave' | 'museum' | 'reef' | 'library' | 'school' | 'bakery' | 'skyIslet';
 
 export interface ZoneMeta {
   id: ZoneId;
@@ -93,12 +97,49 @@ const ZONE_META: Record<ZoneId, ZoneMeta> = {
     subtitle: 'Tropical Lagoon & Shrine',
     accent: '#2ec4d4',
   },
+  library: {
+    id: 'library',
+    icon: '📚',
+    name: 'Public Library',
+    subtitle: 'Island Lore & Reading Rug',
+    accent: '#3b6e6d',
+  },
+  school: {
+    id: 'school',
+    icon: '🏫',
+    name: 'Village School',
+    subtitle: 'Ms. Hana’s Classroom',
+    accent: '#c94e43',
+  },
+  bakery: {
+    id: 'bakery',
+    icon: '🥐',
+    name: 'Nora’s Bakery',
+    subtitle: 'Warm Bread & Cozy Coffee',
+    accent: '#e5836b',
+  },
+  skyIslet: {
+    id: 'skyIslet',
+    icon: '🎈',
+    name: 'Sky Cloud Islet',
+    subtitle: 'Starflowers Above the Clouds',
+    accent: '#f4b942',
+  },
 };
+
+let activeZones = ZONES;
+export function setActiveZones(zones: typeof ZONES): void {
+  activeZones = zones;
+}
 
 export function resolveZone(sceneMode: SceneMode, gx: number, gz: number, caveFloor = 1): ZoneMeta {
   if (sceneMode === 'interior') return ZONE_META.cottage;
   if (sceneMode === 'museum') return ZONE_META.museum;
   if (sceneMode === 'reef') return ZONE_META.reef;
+  if (sceneMode === 'library') return ZONE_META.library;
+  if (sceneMode === 'school') return ZONE_META.school;
+  if (sceneMode === 'bakery') return ZONE_META.bakery;
+  if (sceneMode === 'skyIslet') return ZONE_META.skyIslet;
   if (sceneMode === 'cave') {
     return {
       ...ZONE_META.cave,
@@ -109,11 +150,11 @@ export function resolveZone(sceneMode: SceneMode, gx: number, gz: number, caveFl
   if (isInsideFarmPlot(gx, gz)) return ZONE_META.farm;
   const inRect = (r: { x0: number; z0: number; x1: number; z1: number }) =>
     gx >= r.x0 && gx <= r.x1 && gz >= r.z0 && gz <= r.z1;
-  if (inRect(ZONES.TOWN)) return ZONE_META.town;
-  if (inRect(ZONES.BEACH)) return ZONE_META.goldenCoast;
-  if (inRect(ZONES.PINE_WOODS)) return ZONE_META.pineWoods;
-  if (inRect(ZONES.CLIFF)) return ZONE_META.lookoutCliff;
-  if (inRect(ZONES.MEADOW)) return ZONE_META.meadow;
+  if (inRect(activeZones.TOWN)) return ZONE_META.town;
+  if (inRect(activeZones.BEACH)) return ZONE_META.goldenCoast;
+  if (inRect(activeZones.PINE_WOODS)) return ZONE_META.pineWoods;
+  if (inRect(activeZones.CLIFF)) return ZONE_META.lookoutCliff;
+  if (inRect(activeZones.MEADOW)) return ZONE_META.meadow;
   return ZONE_META.farm;
 }
 

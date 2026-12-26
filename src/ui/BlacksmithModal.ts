@@ -65,6 +65,7 @@ export class BlacksmithModal {
     root: HTMLElement,
     private readonly callbacks: {
       onUpgrade: (recipe: UpgradeRecipe) => void;
+      onBuyDetector?: () => void;
       onClose: () => void;
     },
   ) {
@@ -105,13 +106,13 @@ export class BlacksmithModal {
     });
   }
 
-  public open(coins: number, inventory: InventoryState, toolTiers: ToolTiers): void {
+  public open(coins: number, inventory: InventoryState, toolTiers: ToolTiers, detectorOwned = false): void {
     this.isOpen = true;
-    this.render(coins, inventory, toolTiers);
+    this.render(coins, inventory, toolTiers, detectorOwned);
     this.backdrop.classList.add('open');
   }
 
-  public render(coins: number, inventory: InventoryState, toolTiers: ToolTiers): void {
+  public render(coins: number, inventory: InventoryState, toolTiers: ToolTiers, detectorOwned = false): void {
     this.coinsEl.textContent = String(coins);
     this.listEl.innerHTML = '';
     for (const r of UPGRADE_RECIPES) {
@@ -138,6 +139,28 @@ export class BlacksmithModal {
         if (canForge) this.callbacks.onUpgrade(r);
       });
       this.listEl.appendChild(row);
+    }
+
+    if (this.callbacks.onBuyDetector) {
+      const dRow = document.createElement('div');
+      const canBuy = !detectorOwned && coins >= 150;
+      dRow.className = `shop-item${detectorOwned ? '' : ' shop-item-featured'}`;
+      dRow.innerHTML = `
+        <div class="shop-item-icon" style="font-size:24px;">📡</div>
+        <div class="shop-item-info">
+          <div class="shop-item-name">Treasure Detector ${detectorOwned ? '<span class="shop-owned">✓ Owned</span>' : ''}</div>
+          <div class="shop-item-desc">Beeps faster near buried relics & coins in Beach/Woods!</div>
+          <div class="shop-item-desc" style="opacity:0.85;">Cost: 150g</div>
+        </div>
+        <button type="button" class="btn ${detectorOwned ? 'btn-secondary' : 'btn-amber'} shop-buy-btn" ${canBuy ? '' : 'disabled'}>
+          ${detectorOwned ? 'Owned' : 'Buy · 150g'}
+        </button>
+      `;
+      dRow.querySelector('.shop-buy-btn')!.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (canBuy) this.callbacks.onBuyDetector?.();
+      });
+      this.listEl.appendChild(dRow);
     }
   }
 

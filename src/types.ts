@@ -1,4 +1,7 @@
 export const GRID_SIZE = 128;
+export type MapSize = 128 | 224 | 300;
+export type IslandArchetype = 'classic' | 'archipelago' | 'highland' | 'riverlands';
+export type HairStyle = 'short' | 'bob' | 'ponytail' | 'curly';
 export const CHUNK_SIZE = 16;
 export const TILE_SIZE = 1;
 export const ELEVATION_STEP = 0.55;
@@ -14,7 +17,7 @@ export type TileType = 'water' | 'sand' | 'grass' | 'dirt' | 'tilled' | 'watered
 
 export type RampDir = 'N' | 'S' | 'E' | 'W';
 
-export type FastTravelId = 'homestead' | 'plaza' | 'pineWoods' | 'goldenCoast';
+export type FastTravelId = 'homestead' | 'plaza' | 'pineWoods' | 'goldenCoast' | 'westCove' | 'eastWilds';
 
 export type WaterBiome = 'river' | 'lake' | 'ocean' | 'cave' | 'reef';
 
@@ -34,17 +37,23 @@ export type ToolId = 'hoe' | 'water' | 'seeds' | 'hand' | 'decor' | 'rod' | 'pic
 export type BugId = 'monarch' | 'blueMorpho' | 'ladybug' | 'firefly' | 'goldenBeetle';
 
 export type HatId =
+  | 'none'
   | 'sunHat'
   | 'strawHat'
   | 'frogHood'
   | 'flowerCrown'
   | 'explorerHat'
   | 'pumpkinBeret'
-  | 'cozyBeanie';
+  | 'cozyBeanie'
+  | 'sailorCap'
+  | 'royalCrown'
+  | 'mushroomHat';
 
-export const STARTER_HATS: HatId[] = ['sunHat', 'strawHat', 'frogHood'];
+export const STARTER_HATS: HatId[] = ['none', 'sunHat', 'strawHat', 'frogHood', 'cozyBeanie'];
 
 export interface PlayerAppearance {
+  skinTone?: string;
+  hairStyle?: HairStyle;
   hairColor: string;
   shirtColor: string;
   pantsColor: string;
@@ -63,6 +72,8 @@ export interface MailLetter {
 
 export function createDefaultAppearance(): PlayerAppearance {
   return {
+    skinTone: '#ffdfc4',
+    hairStyle: 'short',
     hairColor: '#6b442a',
     shirtColor: '#fff5e4',
     pantsColor: '#6ea6d4',
@@ -88,7 +99,16 @@ export type ArtisanProductId =
   | 'turnipPickles'
   | 'berryPreserves'
   | 'pumpkinPreserves'
-  | 'fruitPreserves';
+  | 'fruitPreserves'
+  | 'artisanFlour'
+  | 'duckEgg'
+  | 'duckFeather'
+  | 'goatMilk'
+  | 'goatCheese'
+  | 'truffle'
+  | 'angoraWool';
+
+export type CropQuality = 'normal' | 'silver' | 'gold';
 
 export interface PlacedMachine {
   gx: number;
@@ -99,11 +119,20 @@ export interface PlacedMachine {
   outputProduct?: ArtisanProductId;
 }
 
-export type CropType = 'turnip' | 'strawberry' | 'pumpkin';
+export type CropType = 'turnip' | 'strawberry' | 'pumpkin' | 'melon' | 'yam' | 'frostberry';
 
 export type DecorKind = 'fence' | 'path' | 'flowerBed' | 'bench' | 'lantern';
 
-export type IndoorFurnitureId = 'rug' | 'table' | 'bookshelf' | 'pottedPlant' | 'floorLamp' | 'fireplace';
+export type IndoorFurnitureId =
+  | 'rug'
+  | 'table'
+  | 'bookshelf'
+  | 'pottedPlant'
+  | 'floorLamp'
+  | 'fireplace'
+  | 'welcomeWreath'
+  | 'celestialLamp'
+  | 'starryRug';
 
 export type FishType =
   | 'minnow'
@@ -119,17 +148,152 @@ export type FishType =
   | 'ghostfish'
   | 'clownfish'
   | 'mantaRay'
-  | 'parrotfish';
+  | 'parrotfish'
+  | 'moonfish'
+  | 'lanternSquid';
 
 export type OreId = 'stone' | 'copper' | 'iron' | 'gold' | 'amethyst' | 'emerald';
 
-export type SnackId = 'bread' | 'coffee' | 'berryTart';
+export type SnackId = 'bread' | 'coffee' | 'berryTart' | 'petTreat';
 
-export type CuriosityId = 'apple' | 'orange' | 'fossil' | 'shinyShell' | 'egg' | 'coconut' | 'pearlShell';
+export type CuriosityId =
+  | 'apple'
+  | 'orange'
+  | 'fossil'
+  | 'shinyShell'
+  | 'egg'
+  | 'coconut'
+  | 'pearlShell'
+  | 'ancientRelic'
+  | 'ancientCoin'
+  | 'blueRose'
+  | 'goldTulip'
+  | 'sunsetLily';
 
 export type DishId = 'turnipSoup' | 'strawberryJam' | 'grilledKoi' | 'pumpkinPie' | 'omelette';
 
-export type NpcId = 'milo' | 'pip' | 'luna';
+export type NpcId = 'milo' | 'pip' | 'luna' | 'hana' | 'idris' | 'flora';
+
+export type HybridFlowerKind = 'blueRose' | 'goldTulip' | 'sunsetLily';
+
+export interface V2SaveState {
+  lighthouseBuilt: boolean;
+  windmillBuilt: boolean;
+  windmillCrop: CropType | null;
+  windmillReady: boolean;
+  completedBundles: SeasonId[];
+  heartEventsClaimed: string[];
+  puppyName: string;
+  catAdopted: boolean;
+  catName: string;
+  petHearts: number;
+  starCropBonusCoins: number;
+  mapSize?: MapSize;
+  archetype?: IslandArchetype;
+  ducksOwned?: number;
+  bunniesOwned?: number;
+  goatsOwned?: number;
+  pigsOwned?: number;
+  treasureDetectorOwned?: boolean;
+  photoAlbum?: string[];
+  hybridFlowers?: { gx: number; gz: number; kind: HybridFlowerKind }[];
+  marshmallowBuff?: boolean;
+  stoneSkippedDay?: number;
+}
+
+export function createDefaultV2State(): V2SaveState {
+  return {
+    lighthouseBuilt: false,
+    windmillBuilt: false,
+    windmillCrop: null,
+    windmillReady: false,
+    completedBundles: [],
+    heartEventsClaimed: [],
+    puppyName: 'Mochi',
+    catAdopted: false,
+    catName: 'Pippin',
+    petHearts: 0,
+    starCropBonusCoins: 0,
+    mapSize: 128,
+    archetype: 'classic',
+    ducksOwned: 0,
+    bunniesOwned: 0,
+    goatsOwned: 0,
+    pigsOwned: 0,
+    treasureDetectorOwned: false,
+    photoAlbum: [],
+    hybridFlowers: [],
+    marshmallowBuff: false,
+    stoneSkippedDay: 0,
+  };
+}
+
+export interface StarterChecklistState {
+  tilled: boolean;
+  plantedWatered: boolean;
+  talkedNpc: boolean;
+  caughtFish: boolean;
+  slept: boolean;
+  dismissed: boolean;
+  wreathRewarded: boolean;
+}
+
+export interface ScrapbookPhoto {
+  id: string;
+  label: string;
+  day: number;
+  dataUrl: string;
+}
+
+export interface V3SaveState {
+  introSeen: boolean;
+  checklist: StarterChecklistState;
+  cottageTier: 1 | 2 | 3;
+  cottagePaint: { roofColor: string; wallColor: string };
+  kalimbaOwned: boolean;
+  kalimbaGiftedDay: number;
+  cafeMatchDay: number;
+  achievements: string[];
+  activeTitle: string;
+  stats: {
+    cropsHarvested: number;
+    fishCaught: number;
+    dishesCooked: number;
+    photosTaken: number;
+    bugsCaught: number;
+  };
+  scrapbookPhotos: ScrapbookPhoto[];
+}
+
+export function createDefaultV3State(isNewGame = false): V3SaveState {
+  return {
+    introSeen: !isNewGame,
+    checklist: {
+      tilled: false,
+      plantedWatered: false,
+      talkedNpc: false,
+      caughtFish: false,
+      slept: false,
+      dismissed: !isNewGame,
+      wreathRewarded: false,
+    },
+    cottageTier: 1,
+    cottagePaint: { roofColor: '#c95f4a', wallColor: '#f6e7c8' },
+    kalimbaOwned: false,
+    kalimbaGiftedDay: 0,
+    cafeMatchDay: 0,
+    achievements: [],
+    activeTitle: 'Island Newcomer',
+    stats: {
+      cropsHarvested: 0,
+      fishCaught: 0,
+      dishesCooked: 0,
+      photosTaken: 0,
+      bugsCaught: 0,
+    },
+    scrapbookPhotos: [],
+  };
+}
 
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -252,10 +416,12 @@ export interface SaveState {
   discoveredJournal: string[];
   forageState: ForageSaveState | null;
   playerPos: { wx: number; wz: number } | null;
+  v2?: V2SaveState;
+  v3?: V3SaveState;
 }
 
 export function createEmptyCropCounts(): Record<CropType, number> {
-  return { turnip: 0, strawberry: 0, pumpkin: 0 };
+  return { turnip: 0, strawberry: 0, pumpkin: 0, melon: 0, yam: 0, frostberry: 0 };
 }
 
 export function createEmptyFishCounts(): Record<FishType, number> {
@@ -274,6 +440,8 @@ export function createEmptyFishCounts(): Record<FishType, number> {
     clownfish: 0,
     mantaRay: 0,
     parrotfish: 0,
+    moonfish: 0,
+    lanternSquid: 0,
   };
 }
 
@@ -286,7 +454,7 @@ export function createEmptyOreCounts(): Record<OreId, number> {
 }
 
 export function createEmptySnackCounts(): Record<SnackId, number> {
-  return { bread: 0, coffee: 0, berryTart: 0 };
+  return { bread: 0, coffee: 0, berryTart: 0, petTreat: 0 };
 }
 
 export function createEmptyMachineCounts(): Record<MachineKind, number> {
@@ -312,11 +480,31 @@ export function createEmptyArtisanCounts(): Record<ArtisanProductId, number> {
     berryPreserves: 0,
     pumpkinPreserves: 0,
     fruitPreserves: 0,
+    artisanFlour: 0,
+    duckEgg: 0,
+    duckFeather: 0,
+    goatMilk: 0,
+    goatCheese: 0,
+    truffle: 0,
+    angoraWool: 0,
   };
 }
 
 export function createEmptyCuriosityCounts(): Record<CuriosityId, number> {
-  return { apple: 0, orange: 0, fossil: 0, shinyShell: 0, egg: 0, coconut: 0, pearlShell: 0 };
+  return {
+    apple: 0,
+    orange: 0,
+    fossil: 0,
+    shinyShell: 0,
+    egg: 0,
+    coconut: 0,
+    pearlShell: 0,
+    ancientRelic: 0,
+    ancientCoin: 0,
+    blueRose: 0,
+    goldTulip: 0,
+    sunsetLily: 0,
+  };
 }
 
 export function createEmptyDishCounts(): Record<DishId, number> {
@@ -328,7 +516,17 @@ export function createEmptyDecorCounts(): Record<DecorKind, number> {
 }
 
 export function createEmptyIndoorCounts(): Record<IndoorFurnitureId, number> {
-  return { rug: 0, table: 0, bookshelf: 0, pottedPlant: 0, floorLamp: 0, fireplace: 0 };
+  return {
+    rug: 0,
+    table: 0,
+    bookshelf: 0,
+    pottedPlant: 0,
+    floorLamp: 0,
+    fireplace: 0,
+    welcomeWreath: 0,
+    celestialLamp: 0,
+    starryRug: 0,
+  };
 }
 
 export function createDefaultToolTiers(): ToolTiers {
@@ -338,7 +536,7 @@ export function createDefaultToolTiers(): ToolTiers {
 export function createDefaultInventory(): InventoryState {
   return {
     wood: 0,
-    seeds: { turnip: 3, strawberry: 0, pumpkin: 0 },
+    seeds: { turnip: 3, strawberry: 0, pumpkin: 0, melon: 0, yam: 0, frostberry: 0 },
     crops: createEmptyCropCounts(),
     fish: createEmptyFishCounts(),
     curiosities: createEmptyCuriosityCounts(),

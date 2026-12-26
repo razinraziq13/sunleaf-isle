@@ -2,39 +2,74 @@ import {
   GRID_SIZE,
   type FastTravelId,
   type GridCoord,
+  type IslandArchetype,
+  type MapSize,
   type NpcId,
   type RampDir,
   type TileCell,
   type WaterBiome,
 } from '../types';
 
-export const ZONES = {
+export interface ZoneRect {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+}
+
+export interface WorldZones {
+  FARM_PLOT: ZoneRect;
+  TOWN: ZoneRect;
+  PINE_WOODS: ZoneRect;
+  CLIFF: ZoneRect;
+  BEACH: ZoneRect;
+  MEADOW: ZoneRect;
+}
+
+export const ZONES: WorldZones = {
   FARM_PLOT: { x0: 18, z0: 46, x1: 47, z1: 73 },
   TOWN: { x0: 52, z0: 42, x1: 80, z1: 72 },
   PINE_WOODS: { x0: 10, z0: 10, x1: 51, z1: 45 },
   CLIFF: { x0: 52, z0: 10, x1: 118, z1: 41 },
   BEACH: { x0: 10, z0: 86, x1: 118, z1: 127 },
   MEADOW: { x0: 81, z0: 42, x1: 118, z1: 85 },
-} as const;
+};
+
+export function getZonesForSize(size: MapSize): WorldZones {
+  const ox = Math.floor((size - 128) / 2);
+  const oz = Math.floor((size - 128) / 2);
+  const shift = (r: ZoneRect): ZoneRect => ({ x0: r.x0 + ox, z0: r.z0 + oz, x1: r.x1 + ox, z1: r.z1 + oz });
+  return {
+    FARM_PLOT: shift(ZONES.FARM_PLOT),
+    TOWN: shift(ZONES.TOWN),
+    PINE_WOODS: { x0: 10, z0: 10, x1: ZONES.PINE_WOODS.x1 + ox, z1: ZONES.PINE_WOODS.z1 + oz },
+    CLIFF: { x0: ZONES.CLIFF.x0 + ox, z0: 10, x1: size - 10, z1: ZONES.CLIFF.z1 + oz },
+    BEACH: { x0: 10, z0: ZONES.BEACH.z0 + oz, x1: size - 10, z1: size - 1 },
+    MEADOW: { x0: ZONES.MEADOW.x0 + ox, z0: ZONES.MEADOW.z0 + oz, x1: size - 10, z1: ZONES.MEADOW.z1 + oz },
+  };
+}
+
+let activeFarmBounds: ZoneRect = ZONES.FARM_PLOT;
+let activeGreenhouseBounds: ZoneRect = { x0: 38, z0: 49, x1: 40, z1: 51 };
 
 export const FARM_PLOT_BOUNDS = ZONES.FARM_PLOT;
 export const GREENHOUSE_BOUNDS = { x0: 38, z0: 49, x1: 40, z1: 51 };
 
 export function isInsideGreenhouse(gx: number, gz: number): boolean {
   return (
-    gx >= GREENHOUSE_BOUNDS.x0 &&
-    gx <= GREENHOUSE_BOUNDS.x1 &&
-    gz >= GREENHOUSE_BOUNDS.z0 &&
-    gz <= GREENHOUSE_BOUNDS.z1
+    gx >= activeGreenhouseBounds.x0 &&
+    gx <= activeGreenhouseBounds.x1 &&
+    gz >= activeGreenhouseBounds.z0 &&
+    gz <= activeGreenhouseBounds.z1
   );
 }
 
 export function isInsideFarmPlot(gx: number, gz: number): boolean {
   return (
-    gx >= FARM_PLOT_BOUNDS.x0 &&
-    gx <= FARM_PLOT_BOUNDS.x1 &&
-    gz >= FARM_PLOT_BOUNDS.z0 &&
-    gz <= FARM_PLOT_BOUNDS.z1
+    gx >= activeFarmBounds.x0 &&
+    gx <= activeFarmBounds.x1 &&
+    gz >= activeFarmBounds.z0 &&
+    gz <= activeFarmBounds.z1
   );
 }
 
@@ -58,6 +93,9 @@ export interface DistrictLabel {
 }
 
 export interface IslandLayout {
+  size: MapSize;
+  archetype: IslandArchetype;
+  zones: WorldZones;
   grid: TileCell[][];
   tentAnchor: GridCoord;
   tentTiles: GridCoord[];
@@ -121,7 +159,9 @@ export function getWaterBiome(gx: number, gz: number, layout: IslandLayout, isCa
   if (gx >= kp.x0 && gx <= kp.x1 && gz >= kp.z0 && gz <= kp.z1) return 'lake';
   const fp = layout.farmPondRect;
   if (gx >= fp.x0 && gx <= fp.x1 && gz >= fp.z0 && gz <= fp.z1) return 'lake';
-  if (gx >= 85 && gx <= 87 && gz >= 33 && gz <= 93) return 'river';
+  const ox = Math.floor((layout.size - 128) / 2);
+  const oz = Math.floor((layout.size - 128) / 2);
+  if (gx >= 85 + ox && gx <= 87 + ox && gz >= 33 + oz && gz <= 93 + oz) return 'river';
   return 'ocean';
 }
 
@@ -166,7 +206,12 @@ export function isStepValid(from: TileCell, to: TileCell): boolean {
   return from.elevation === to.elevation;
 }
 
-export function generateIsland(): IslandLayout {
+export function generateIsland(size: MapSize = 128, archetype: IslandArchetype = 'classic'): IslandLayout {
+  const ox = Math.floor((size - 128) / 2);
+  const oz = Math.floor((size - 128) / 2);
+  const zones = getZonesForSize(size);
+  activeFarmBounds = ZONES.FARM_PLOT;
+  activeGreenhouseBounds = GREENHOUSE_BOUNDS;
   const grid: TileCell[][] = [];
   for (let gz = 0; gz < GRID_SIZE; gz++) {
     const row: TileCell[] = [];
@@ -442,6 +487,9 @@ export function generateIsland(): IslandLayout {
     milo: { gx: 43, gz: 59 },
     pip: { gx: 54, gz: 50 },
     luna: { gx: 56, gz: 98 },
+    hana: { gx: 69, gz: 49 },
+    idris: { gx: 75, gz: 50 },
+    flora: floraNpcTile,
   };
 
   // Track all blocked tiles for BFS & tree-clearance
@@ -578,61 +626,285 @@ export function generateIsland(): IslandLayout {
     console.warn('128x128 Island BFS walkability warning:', walkability.unreachableTargets);
   }
 
+  // Apply subtle archetype flavor cleanly on outer meadow/woods/coast tiles (never touching core Farm/Town/Paths!)
+  const isProtected = (gx: number, gz: number) =>
+    grid[gz]?.[gx]?.noProp ||
+    (gx >= 17 && gx <= 48 && gz >= 45 && gz <= 74) || // Farm plot
+    (gx >= 51 && gx <= 81 && gz >= 41 && gz <= 73);   // Sunlit Town
+
+  if (archetype === 'archipelago') {
+    for (let gz = 88; gz <= 99; gz++) {
+      for (let gx = 16; gx <= 44; gx++) {
+        if (!isProtected(gx, gz) && grid[gz][gx].type === 'grass' && Math.hypot(gx - 28, gz - 93) < 6) {
+          grid[gz][gx].type = 'sand';
+          grid[gz][gx].elevation = 0;
+        }
+      }
+    }
+    // Extra coastal sand cove boardwalk in South-East
+    for (let gz = 98; gz <= 105; gz++) {
+      for (let gx = 89; gx <= 91; gx++) {
+        makeBridge(grid, gx, gz, 0);
+      }
+    }
+    // Lush blossom/palm feel along outer beaches
+    for (let gx = 20; gx <= 106; gx += 12) {
+      if (grid[94]?.[gx]?.type === 'sand' && !isProtected(gx, 94) && !treeSet.has(`${gx},94`)) {
+        treeTiles.push({ gx, gz: 94, variant: 'round' });
+      }
+    }
+  } else if (archetype === 'highland') {
+    // Extra pine groves & scenic high-ridge flowers along the North terrace
+    for (let gz = 14; gz <= 36; gz += 4) {
+      for (let gx = 18; gx <= 52; gx += 5) {
+        const c = grid[gz]?.[gx];
+        if (c && c.type === 'grass' && !c.noProp && !tempBlocked.has(`${gx},${gz}`) && !treeSet.has(`${gx},${gz}`)) {
+          if (hash2(gx * 3.1, gz * 2.7) > 0.65) {
+            treeSet.add(`${gx},${gz}`);
+            treeTiles.push({ gx, gz, variant: 'pine' });
+          }
+        }
+      }
+    }
+  } else if (archetype === 'riverlands') {
+    // Convert meadow/edge trees into pink sakura blossom trees + lush flower rims!
+    for (const t of treeTiles) {
+      if (t.variant === 'round' && hash2(t.gx + 3, t.gz + 9) > 0.35) {
+        t.variant = 'blossom';
+      }
+    }
+    for (let gz = 46; gz <= 84; gz += 2) {
+      for (let gx = 89; gx <= 112; gx += 2) {
+        const c = grid[gz]?.[gx];
+        if (c && c.type === 'grass' && !c.noProp && !treeSet.has(`${gx},${gz}`) && !tempBlocked.has(`${gx},${gz}`)) {
+          if (hash2(gx * 1.9, gz * 3.3) > 0.6) {
+            flowerTiles.push({ gx, gz, color: 0xffb3c8 });
+          }
+        }
+      }
+    }
+    // Scenic west-meadow canal with wooden arched bridge!
+    for (let gx = 92; gx <= 106; gx++) {
+      if (!isProtected(gx, 72) && grid[72][gx].type === 'grass') {
+        grid[72][gx].type = 'water';
+        grid[72][gx].elevation = 0;
+      }
+    }
+    for (let gx = 98; gx <= 100; gx++) {
+      makeBridge(grid, gx, 72, 1);
+    }
+  }
+
+  // If world size > 128 (224 or 300), embed the 128x128 core centered into the expanded island ring!
+  let finalGrid = grid;
+  const shiftCoord = (c: GridCoord): GridCoord => ({ gx: c.gx + ox, gz: c.gz + oz });
+  const shiftRect = (r: ZoneRect): ZoneRect => ({ x0: r.x0 + ox, z0: r.z0 + oz, x1: r.x1 + ox, z1: r.z1 + oz });
+
+  const finalTentAnchor = shiftCoord(tentAnchor);
+  const finalTentTiles = tentTiles.map(shiftCoord);
+  const finalBinTile = shiftCoord(binTile);
+  const finalCoopAnchor = shiftCoord(coopAnchor);
+  const finalCoopTiles = coopTiles.map(shiftCoord);
+  const finalBarnAnchor = shiftCoord(barnAnchor);
+  const finalBarnTiles = barnTiles.map(shiftCoord);
+  const finalFarmPondRect = shiftRect(farmPondRect);
+  const finalShopAnchor = shiftCoord(shopAnchor);
+  const finalShopTiles = shopTiles.map(shiftCoord);
+  const finalFountainTile = shiftCoord(fountainTile);
+  const finalBlacksmithAnchor = shiftCoord(blacksmithAnchor);
+  const finalBlacksmithTiles = blacksmithTiles.map(shiftCoord);
+  const finalBramTile = shiftCoord(bramTile);
+  const finalCafeAnchor = shiftCoord(cafeAnchor);
+  const finalCafeTiles = cafeTiles.map(shiftCoord);
+  const finalNoraTile = shiftCoord(noraTile);
+  const finalCafeTableTiles = cafeTableTiles.map(shiftCoord);
+  const finalFloraAnchor = shiftCoord(floraAnchor);
+  const finalFloraTiles = floraTiles.map(shiftCoord);
+  const finalFloraNpcTile = shiftCoord(floraNpcTile);
+  const finalSchoolAnchor = shiftCoord(schoolAnchor);
+  const finalSchoolTiles = schoolTiles.map(shiftCoord);
+  const finalFlagpoleTile = shiftCoord(flagpoleTile);
+  const finalLibraryAnchor = shiftCoord(libraryAnchor);
+  const finalLibraryTiles = libraryTiles.map(shiftCoord);
+  const finalLibraryDoorTile = shiftCoord(libraryDoorTile);
+  const finalReadingBenchTile = shiftCoord(readingBenchTile);
+  const finalFountainBenchTiles = fountainBenchTiles.map(shiftCoord);
+  const finalStreetlampTiles = streetlampTiles.map(shiftCoord);
+  const finalCampfireTile = shiftCoord(campfireTile);
+  const finalBulletinTile = shiftCoord(bulletinTile);
+  const finalPlazaLogTiles = plazaLogTiles.map(shiftCoord);
+  const finalVillagerCottages = villagerCottages.map((v) => ({ ...v, anchor: shiftCoord(v.anchor) }));
+  const finalCaveEntranceAnchor = shiftCoord(caveEntranceAnchor);
+  const finalCaveEntranceTiles = caveEntranceTiles.map(shiftCoord);
+  const finalCaveDoorTile = shiftCoord(caveDoorTile);
+  const finalMuseumAnchor = shiftCoord(museumAnchor);
+  const finalMuseumTiles = museumTiles.map(shiftCoord);
+  const finalMuseumDoorTile = shiftCoord(museumDoorTile);
+  const finalPierBoatTile = shiftCoord(pierBoatTile);
+  const finalOverlookBenchTile = shiftCoord(overlookBenchTile);
+  const finalWaterfallRect = shiftRect(waterfallRect);
+  const finalKoiPondRect = shiftRect(koiPondRect);
+  const finalPierRect = shiftRect(pierRect);
+  const finalSignposts: FastTravelSignpost[] = fastTravelSignposts.map((sp) => ({
+    ...sp,
+    tile: shiftCoord(sp.tile),
+    spawnTile: shiftCoord(sp.spawnTile),
+  }));
+  const finalFruitTrees = fruitTreePlacements.map((ft) => ({ ...ft, gx: ft.gx + ox, gz: ft.gz + oz }));
+  const finalPineStumps = pineStumps.map(shiftCoord);
+  const finalDistrictLabels = districtLabels.map((dl) => ({ ...dl, gx: dl.gx + ox, gz: dl.gz + oz }));
+  const finalNpcHomes = Object.fromEntries(
+    Object.entries(npcHomes).map(([k, v]) => [k, shiftCoord(v)]),
+  ) as Record<NpcId, GridCoord>;
+  const finalSpawnTile = shiftCoord(spawnTile);
+  const finalTreeTiles = treeTiles.map((t) => ({ ...t, gx: t.gx + ox, gz: t.gz + oz }));
+  const finalFlowerTiles = flowerTiles.map((f) => ({ ...f, gx: f.gx + ox, gz: f.gz + oz }));
+
+  if (size > 128) {
+    finalGrid = [];
+    const half = (size - 1) / 2;
+    const landRadX = size * 0.43;
+    const landRadZ = size * 0.41;
+    for (let gz = 0; gz < size; gz++) {
+      const row: TileCell[] = [];
+      for (let gx = 0; gx < size; gx++) {
+        const dx = (gx - half) / landRadX;
+        const dz = (gz - half) / landRadZ;
+        const d = Math.pow(Math.abs(dx), 3.6) + Math.pow(Math.abs(dz), 3.6);
+        let type: TileCell['type'] = 'water';
+        let elevation = 0;
+        if (d <= 0.94) {
+          type = archetype === 'archipelago' && Math.sin(gx * 0.11) * Math.cos(gz * 0.11) > 0.62 ? 'sand' : 'grass';
+          elevation = type === 'sand' ? 0 : 1;
+        } else if (d <= 1.08) {
+          type = 'sand';
+          elevation = 0;
+        }
+        row.push({ gx, gz, type, elevation });
+      }
+      finalGrid.push(row);
+    }
+    // Copy the core 128x128 landmass right into the center (keep outer water rim around core beaches merged cleanly)
+    for (let gz = 0; gz < 128; gz++) {
+      for (let gx = 0; gx < 128; gx++) {
+        const cell = grid[gz][gx];
+        if (cell.type !== 'water' || (gz >= 12 && gz <= 104 && gx >= 12 && gx <= 114)) {
+          finalGrid[gz + oz][gx + ox] = { ...cell, gx: gx + ox, gz: gz + oz };
+        }
+      }
+    }
+    // Wide 2-tile obstacle-free trails radiating N/S/E/W from the core into the outer ring
+    for (let gx = 16; gx <= size - 17; gx++) {
+      for (const rz of [57 + oz, 58 + oz]) {
+        if (finalGrid[rz][gx].type === 'water') {
+          finalGrid[rz][gx] = { gx, gz: rz, type: 'bridge', elevation: 1, noProp: true };
+        } else if (finalGrid[rz][gx].elevation === 1) {
+          finalGrid[rz][gx] = { gx, gz: rz, type: 'dirt', elevation: 1, noProp: true };
+        }
+      }
+    }
+    // Scatter outer biome trees & blossoms well off the trails
+    const outerTreeVar: 'pine' | 'round' | 'blossom' =
+      archetype === 'riverlands' ? 'blossom' : archetype === 'highland' ? 'pine' : 'round';
+    for (let gz = 14; gz < size - 14; gz += 7) {
+      for (let gx = 14; gx < size - 14; gx += 7) {
+        if (gx >= ox + 8 && gx <= ox + 120 && gz >= oz + 8 && gz <= oz + 108) continue;
+        const c = finalGrid[gz][gx];
+        if (c.type !== 'grass' || c.noProp) continue;
+        if (Math.abs(gz - (57 + oz)) <= 4) continue;
+        if (hash2(gx * 1.7, gz * 2.3) > 0.45) {
+          finalTreeTiles.push({
+            gx,
+            gz,
+            variant: archetype === 'highland' ? 'pine' : hash2(gx + 5, gz) > 0.65 ? outerTreeVar : 'round',
+          });
+        } else if (hash2(gx + 11, gz + 7) > 0.35) {
+          finalFlowerTiles.push({ gx, gz, color: archetype === 'riverlands' ? 0xffb3c8 : 0xffe066 });
+        }
+      }
+    }
+    // Extra Fast-Travel Signposts for huge worlds
+    const westSign: GridCoord = { gx: ox - 18, gz: 55 + oz };
+    const eastSign: GridCoord = { gx: ox + 128 + 18, gz: 55 + oz };
+    if (finalGrid[westSign.gz]?.[westSign.gx]?.type === 'grass' && !finalGrid[westSign.gz][westSign.gx].noProp) {
+      finalSignposts.push({ id: 'westCove', label: 'West Cove', tile: westSign, spawnTile: { gx: westSign.gx, gz: westSign.gz + 1 } });
+    }
+    if (finalGrid[eastSign.gz]?.[eastSign.gx]?.type === 'grass' && !finalGrid[eastSign.gz][eastSign.gx].noProp) {
+      finalSignposts.push({ id: 'eastWilds', label: 'East Wilds', tile: eastSign, spawnTile: { gx: eastSign.gx, gz: eastSign.gz + 1 } });
+    }
+  }
+
+  // Activate shifted zone bounds once the core 128x128 layout & BFS have finished.
+  activeFarmBounds = zones.FARM_PLOT;
+  activeGreenhouseBounds = {
+    x0: GREENHOUSE_BOUNDS.x0 + ox,
+    z0: GREENHOUSE_BOUNDS.z0 + oz,
+    x1: GREENHOUSE_BOUNDS.x1 + ox,
+    z1: GREENHOUSE_BOUNDS.z1 + oz,
+  };
+
+  // Final strict guarantee: zero trees or flowers on any noProp path/bridge/ramp tile!
+  const cleanTreeTiles = finalTreeTiles.filter((t) => !finalGrid[t.gz]?.[t.gx]?.noProp);
+  const cleanFlowerTiles = finalFlowerTiles.filter((f) => !finalGrid[f.gz]?.[f.gx]?.noProp);
+
   return {
-    grid,
-    tentAnchor,
-    tentTiles,
-    binTile,
-    coopAnchor,
-    coopTiles,
-    barnAnchor,
-    barnTiles,
-    farmPondRect,
-    shopAnchor,
-    shopTiles,
-    fountainTile,
-    blacksmithAnchor,
-    blacksmithTiles,
-    bramTile,
-    cafeAnchor,
-    cafeTiles,
-    noraTile,
-    cafeTableTiles,
-    floraAnchor,
-    floraTiles,
-    floraNpcTile,
-    schoolAnchor,
-    schoolTiles,
-    flagpoleTile,
-    libraryAnchor,
-    libraryTiles,
-    libraryDoorTile,
-    readingBenchTile,
-    fountainBenchTiles,
-    streetlampTiles,
-    campfireTile,
-    bulletinTile,
-    plazaLogTiles,
-    villagerCottages,
-    caveEntranceAnchor,
-    caveEntranceTiles,
-    caveDoorTile,
-    museumAnchor,
-    museumTiles,
-    museumDoorTile,
-    pierBoatTile,
-    overlookBenchTile,
-    waterfallRect,
-    koiPondRect,
-    pierRect,
-    fastTravelSignposts,
-    fruitTreePlacements,
-    pineStumps,
-    districtLabels,
-    npcHomes,
-    spawnTile,
-    treeTiles,
-    flowerTiles,
+    size,
+    archetype,
+    zones,
+    grid: finalGrid,
+    tentAnchor: finalTentAnchor,
+    tentTiles: finalTentTiles,
+    binTile: finalBinTile,
+    coopAnchor: finalCoopAnchor,
+    coopTiles: finalCoopTiles,
+    barnAnchor: finalBarnAnchor,
+    barnTiles: finalBarnTiles,
+    farmPondRect: finalFarmPondRect,
+    shopAnchor: finalShopAnchor,
+    shopTiles: finalShopTiles,
+    fountainTile: finalFountainTile,
+    blacksmithAnchor: finalBlacksmithAnchor,
+    blacksmithTiles: finalBlacksmithTiles,
+    bramTile: finalBramTile,
+    cafeAnchor: finalCafeAnchor,
+    cafeTiles: finalCafeTiles,
+    noraTile: finalNoraTile,
+    cafeTableTiles: finalCafeTableTiles,
+    floraAnchor: finalFloraAnchor,
+    floraTiles: finalFloraTiles,
+    floraNpcTile: finalFloraNpcTile,
+    schoolAnchor: finalSchoolAnchor,
+    schoolTiles: finalSchoolTiles,
+    flagpoleTile: finalFlagpoleTile,
+    libraryAnchor: finalLibraryAnchor,
+    libraryTiles: finalLibraryTiles,
+    libraryDoorTile: finalLibraryDoorTile,
+    readingBenchTile: finalReadingBenchTile,
+    fountainBenchTiles: finalFountainBenchTiles,
+    streetlampTiles: finalStreetlampTiles,
+    campfireTile: finalCampfireTile,
+    bulletinTile: finalBulletinTile,
+    plazaLogTiles: finalPlazaLogTiles,
+    villagerCottages: finalVillagerCottages,
+    caveEntranceAnchor: finalCaveEntranceAnchor,
+    caveEntranceTiles: finalCaveEntranceTiles,
+    caveDoorTile: finalCaveDoorTile,
+    museumAnchor: finalMuseumAnchor,
+    museumTiles: finalMuseumTiles,
+    museumDoorTile: finalMuseumDoorTile,
+    pierBoatTile: finalPierBoatTile,
+    overlookBenchTile: finalOverlookBenchTile,
+    waterfallRect: finalWaterfallRect,
+    koiPondRect: finalKoiPondRect,
+    pierRect: finalPierRect,
+    fastTravelSignposts: finalSignposts,
+    fruitTreePlacements: finalFruitTrees,
+    pineStumps: finalPineStumps,
+    districtLabels: finalDistrictLabels,
+    npcHomes: finalNpcHomes,
+    spawnTile: finalSpawnTile,
+    treeTiles: cleanTreeTiles,
+    flowerTiles: cleanFlowerTiles,
     walkability,
   };
 }

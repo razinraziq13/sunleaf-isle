@@ -217,13 +217,65 @@ export function buildCottage(terrain: TerrainGrid, anchor: GridCoord) {
   const winLight = new THREE.PointLight(0xffbf6b, 0.6, 8.2, 1.45);
   winLight.position.set(0.44, 0.8, 1.3);
   cottage.add(winLight);
+
+  // Tier 2 expansion group: side dormer & stone hearth wing
+  const tier2Group = new THREE.Group();
+  const dormer = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 0.68), wallMat);
+  dormer.position.set(-0.2, 1.62, 0.45);
+  dormer.castShadow = true;
+  const dormerRoof = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.4, 4), roofMat);
+  dormerRoof.rotation.y = Math.PI / 4;
+  dormerRoof.position.set(-0.2, 2.08, 0.45);
+  const sideWing = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.92, 1.32), wallMat);
+  sideWing.position.set(1.25, 0.56, -0.1);
+  sideWing.castShadow = true;
+  const sideRoof = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.14, 1.52), roofMat);
+  sideRoof.position.set(1.25, 1.06, -0.1);
+  tier2Group.add(dormer, dormerRoof, sideWing, sideRoof);
+  tier2Group.visible = false;
+  cottage.add(tier2Group);
+
+  // Tier 3 Grand Villa group: wraparound wooden flower porch & glowing porch lanterns
+  const tier3Group = new THREE.Group();
+  const porchDeck = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.16, 2.75), trimMat);
+  porchDeck.position.set(0.25, 0.08, 0.35);
+  porchDeck.receiveShadow = true;
+  const pGlowMat = new THREE.MeshStandardMaterial({ color: 0xffe8a6, emissive: 0xffb347, emissiveIntensity: 0.95 });
+  for (const px of [-1.2, 0.25, 1.7]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.95, 0.1), trimMat);
+    post.position.set(px, 0.58, 1.62);
+    const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), pGlowMat);
+    bulb.position.set(px, 1.08, 1.62);
+    tier3Group.add(post, bulb);
+  }
+  const fBox = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.24), trimMat);
+  fBox.position.set(-0.85, 0.28, 1.62);
+  const fLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.18), new THREE.MeshStandardMaterial({ color: 0x5d9c52 }));
+  fLeaf.position.set(-0.85, 0.4, 1.62);
+  tier3Group.add(porchDeck, fBox, fLeaf);
+  tier3Group.visible = false;
+  cottage.add(tier3Group);
+
   const lantern = {
     light: winLight,
     bulbMat: windowMat,
     baseIntensity: 0.4,
     nightIntensity: 6.2,
   };
-  return { group: cottage, lantern, chimney: chimneyWorld, windowMat };
+  return {
+    group: cottage,
+    lantern,
+    chimney: chimneyWorld,
+    windowMat,
+    setTier: (tier: 1 | 2 | 3) => {
+      tier2Group.visible = tier >= 2;
+      tier3Group.visible = tier >= 3;
+    },
+    setPaint: (roofColor: string, wallColor: string) => {
+      roofMat.color.set(roofColor);
+      wallMat.color.set(wallColor);
+    },
+  };
 }
 
 export function buildShopStall(terrain: TerrainGrid, anchor: GridCoord) {

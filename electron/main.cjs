@@ -17,6 +17,7 @@ function createWindow() {
     resizable: true,
     autoHideMenuBar: true,
     title: 'Sunleaf Isle',
+    icon: path.join(__dirname, 'icon.png'),
     backgroundColor: '#bfe6f5',
     webPreferences: {
       contextIsolation: true,

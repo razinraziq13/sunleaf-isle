@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import {
   CHUNK_SIZE,
   ELEVATION_STEP,
-  GRID_SIZE,
   TILE_SIZE,
   type GridCoord,
   type RampDir,
@@ -56,9 +55,19 @@ function hash2(x: number, z: number): number {
 export class TerrainChunks {
   public readonly group = new THREE.Group();
   public readonly cells: TileCell[][];
+  public readonly size: number;
 
-  private readonly chunksPerSide = GRID_SIZE / CHUNK_SIZE; // 8x8 = 64 chunks
-  private readonly chunks: ChunkData[] = [];
+  // Compact flat typed-array tile backing store (< 300 KB even on 300x300!)
+  private readonly typeBuf: Uint8Array;
+  private readonly elevBuf: Uint8Array;
+  private static readonly TYPE_IDS: TileType[] = ['water', 'sand', 'grass', 'dirt', 'tilled', 'watered', 'ramp', 'bridge'];
+
+  private readonly chunksPerSide: number;
+  private readonly activeChunks = new Map<string, ChunkData>();
+  private lastStreamCx = -999;
+  private lastStreamCz = -999;
+  private chunkRadius = 3;
+  private seasonWinter = false;
 
   // Shared geometries & materials across all 64 chunks for low memory & fast rendering
   private readonly water: ReturnType<typeof lagoon>;
@@ -109,18 +118,33 @@ export class TerrainChunks {
 
   public setQuality(chunkViewDist: number, particleScale: number): void {
     this.maxChunkDistSq = chunkViewDist * chunkViewDist;
+    this.chunkRadius = chunkViewDist <= 56 ? 2 : 3;
     const tuftDist = Math.min(38, chunkViewDist * 0.72);
     this.tuftDistSq = tuftDist * tuftDist;
     this.tuftScale = Math.max(0.25, Math.min(1, particleScale));
-    for (const chunk of this.chunks) {
+    this.lastStreamCx = -999;
+    this.lastStreamCz = -999;
+    for (const chunk of this.activeChunks.values()) {
       const targetCount = Math.floor(chunk.tuftEntries.length * this.tuftScale);
       chunk.tuftMesh.count = targetCount;
-      chunk.tuftMesh.visible = targetCount > 0;
+      chunk.tuftMesh.visible = targetCount > 0 && !this.seasonWinter;
     }
   }
 
   constructor(cells: TileCell[][]) {
     this.cells = cells;
+    this.size = cells.length;
+    this.chunksPerSide = Math.ceil(this.size / CHUNK_SIZE);
+    this.typeBuf = new Uint8Array(this.size * this.size);
+    this.elevBuf = new Uint8Array(this.size * this.size);
+    for (let gz = 0; gz < this.size; gz++) {
+      for (let gx = 0; gx < this.size; gx++) {
+        const idx = gz * this.size + gx;
+        const c = cells[gz][gx];
+        this.typeBuf[idx] = Math.max(0, TerrainChunks.TYPE_IDS.indexOf(c.type));
+        this.elevBuf[idx] = c.elevation;
+      }
+    }
     this.group.name = 'TerrainChunks';
     this.water = lagoon(cells);
     this.group.add(this.water.surface);
@@ -137,7 +161,7 @@ export class TerrainChunks {
     this.pebbleGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.04, 6);
     this.shellGeo = new THREE.SphereGeometry(0.075, 7, 5);
 
-    this.grassMat = new THREE.MeshStandardMaterial({ map: texture('grass'), roughness: 0.88, flatShading: true });
+    this.grassMat = new THREE.MeshStandardMaterial({ map: texture('grass'), roughness: 0.78, flatShading: true });
     this.sandMat = new THREE.MeshStandardMaterial({ map: texture('sand'), roughness: 0.94, flatShading: true });
     this.dirtMat = new THREE.MeshStandardMaterial({ map: texture('earth'), roughness: 0.95, flatShading: true });
     this.bridgeMat = new THREE.MeshStandardMaterial({ map: texture('planks'), color: 0xb8824d, roughness: 0.84, flatShading: true });
@@ -156,14 +180,14 @@ export class TerrainChunks {
     // Shallow seabed below the translucent water
     this.seabedMat = new THREE.MeshStandardMaterial({ color: 0x3b96b8, roughness: 0.9 });
     const seabed = new THREE.Mesh(
-      new THREE.PlaneGeometry(GRID_SIZE + 160, GRID_SIZE + 160),
+      new THREE.PlaneGeometry(this.size + 160, this.size + 160),
       this.seabedMat,
     );
     seabed.rotation.x = -Math.PI / 2;
     seabed.position.y = -0.34;
     this.group.add(seabed);
 
-    const pilings = new THREE.InstancedMesh(new THREE.CylinderGeometry(.105,.125,1,8), this.railMat, GRID_SIZE*2);
+    const pilings = new THREE.InstancedMesh(new THREE.CylinderGeometry(.105,.125,1,8), this.railMat, this.size*4);
     pilings.count = 0;
     pilings.castShadow = true;
     for (const row of cells) for (const tile of row) {
@@ -171,20 +195,15 @@ export class TerrainChunks {
       const { wx, wz } = this.gridToWorld(tile.gx, tile.gz);
       for (const side of [-1, 1]) {
         if (this.getCell(tile.gx+side,tile.gz)?.type !== 'water') continue;
+        if (pilings.count >= pilings.instanceMatrix.count) break;
         pilings.setMatrixAt(pilings.count++,new THREE.Matrix4().makeTranslation(wx+side*.42,.06,wz-.125));
       }
     }
     this.group.add(pilings);
 
-    // Build all 8x8 = 64 chunks
-    for (let cz = 0; cz < this.chunksPerSide; cz++) {
-      for (let cx = 0; cx < this.chunksPerSide; cx++) {
-        const chunk = this.createChunk(cx, cz);
-        this.chunks.push(chunk);
-        this.group.add(chunk.group);
-        this.rebuildChunk(chunk);
-      }
-    }
+    // Seed initial active chunk window around center; rest streams dynamically as player moves!
+    const centerWorld = this.gridToWorld(Math.floor(this.size / 2), Math.floor(this.size / 2));
+    this.streamChunksAround(new THREE.Vector3(centerWorld.wx, 0, centerWorld.wz));
   }
 
   private makeChunkInstanced(
@@ -264,11 +283,60 @@ export class TerrainChunks {
     return chunk;
   }
 
+  private chunkKey(cx: number, cz: number): string {
+    return `${cx},${cz}`;
+  }
+
+  private disposeChunk(chunk: ChunkData): void {
+    this.group.remove(chunk.group);
+    for (const child of chunk.group.children) {
+      if (child instanceof THREE.InstancedMesh) {
+        child.dispose();
+      }
+    }
+  }
+
+  private streamChunksAround(focusPos: THREE.Vector3): void {
+    const fg = this.worldToGrid(focusPos.x, focusPos.z);
+    const pcx = Math.floor(fg.gx / CHUNK_SIZE);
+    const pcz = Math.floor(fg.gz / CHUNK_SIZE);
+    if (pcx === this.lastStreamCx && pcz === this.lastStreamCz) return;
+    this.lastStreamCx = pcx;
+    this.lastStreamCz = pcz;
+
+    const r = this.chunkRadius;
+    const minCx = Math.max(0, pcx - r);
+    const maxCx = Math.min(this.chunksPerSide - 1, pcx + r);
+    const minCz = Math.max(0, pcz - r);
+    const maxCz = Math.min(this.chunksPerSide - 1, pcz + r);
+
+    for (let cz = minCz; cz <= maxCz; cz++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        const key = this.chunkKey(cx, cz);
+        if (!this.activeChunks.has(key)) {
+          const ch = this.createChunk(cx, cz);
+          this.activeChunks.set(key, ch);
+          this.group.add(ch.group);
+          this.rebuildChunk(ch);
+          ch.tuftMesh.visible = !this.seasonWinter && ch.tuftEntries.length > 0;
+        }
+      }
+    }
+
+    const unloadR = r + 1;
+    for (const [key, ch] of this.activeChunks.entries()) {
+      if (Math.abs(ch.cx - pcx) > unloadR || Math.abs(ch.cz - pcz) > unloadR) {
+        this.disposeChunk(ch);
+        this.activeChunks.delete(key);
+      }
+    }
+  }
+
   private getChunkAt(gx: number, gz: number): ChunkData | null {
     const cx = Math.floor(gx / CHUNK_SIZE);
     const cz = Math.floor(gz / CHUNK_SIZE);
     if (cx < 0 || cx >= this.chunksPerSide || cz < 0 || cz >= this.chunksPerSide) return null;
-    return this.chunks[cz * this.chunksPerSide + cx];
+    return this.activeChunks.get(this.chunkKey(cx, cz)) ?? null;
   }
 
   private createGrassTuftGeometry(): THREE.BufferGeometry {
@@ -312,17 +380,17 @@ export class TerrainChunks {
   }
 
   public gridToWorld(gx: number, gz: number): { wx: number; wz: number } {
-    const half = (GRID_SIZE - 1) / 2;
+    const half = (this.size - 1) / 2;
     return { wx: (gx - half) * TILE_SIZE, wz: (gz - half) * TILE_SIZE };
   }
 
   public worldToGrid(wx: number, wz: number): { gx: number; gz: number } {
-    const half = (GRID_SIZE - 1) / 2;
+    const half = (this.size - 1) / 2;
     return { gx: Math.round(wx / TILE_SIZE + half), gz: Math.round(wz / TILE_SIZE + half) };
   }
 
   public inBounds(gx: number, gz: number): boolean {
-    return gx >= 0 && gx < GRID_SIZE && gz >= 0 && gz < GRID_SIZE;
+    return gx >= 0 && gx < this.size && gz >= 0 && gz < this.size;
   }
 
   public getCell(gx: number, gz: number): TileCell | null {
@@ -387,14 +455,15 @@ export class TerrainChunks {
     const cell = this.getCell(gx, gz);
     if (!cell || cell.type === type) return;
     cell.type = type;
+    this.typeBuf[gz * this.size + gx] = Math.max(0, TerrainChunks.TYPE_IDS.indexOf(type));
     const chunk = this.getChunkAt(gx, gz);
     if (chunk) this.rebuildChunk(chunk);
   }
 
   public getTilesOfType(type: TileType): { gx: number; gz: number }[] {
     const out: { gx: number; gz: number }[] = [];
-    for (let gz = 0; gz < GRID_SIZE; gz++) {
-      for (let gx = 0; gx < GRID_SIZE; gx++) {
+    for (let gz = 0; gz < this.size; gz++) {
+      for (let gx = 0; gx < this.size; gx++) {
         if (this.cells[gz][gx].type === type) out.push({ gx, gz });
       }
     }
@@ -402,6 +471,7 @@ export class TerrainChunks {
   }
 
   public applySeasonPalette(palette: SeasonPalette): void {
+    this.seasonWinter = palette.id === 'winter';
     this.grassColorA.setHex(palette.grassA);
     this.grassColorB.setHex(palette.grassB);
     this.grassColorHigh.setHex(palette.grassHigh);
@@ -413,8 +483,8 @@ export class TerrainChunks {
     this.water.surface.material.color.setHex(palette.water);
     this.seabedMat.color.setHex(palette.seabed);
     this.tuftMat.color.setHex(palette.grassB).offsetHSL(0.01, 0.08, 0.04);
-    for (const c of this.chunks) {
-      c.tuftMesh.visible = palette.id !== 'winter';
+    for (const c of this.activeChunks.values()) {
+      c.tuftMesh.visible = !this.seasonWinter;
       this.rebuildChunk(c);
     }
   }
@@ -422,10 +492,11 @@ export class TerrainChunks {
   public waterAllTilledTiles(): number {
     const dirty = new Set<ChunkData>();
     let count = 0;
-    for (let gz = 0; gz < GRID_SIZE; gz++) {
-      for (let gx = 0; gx < GRID_SIZE; gx++) {
+    for (let gz = 0; gz < this.size; gz++) {
+      for (let gx = 0; gx < this.size; gx++) {
         if (this.cells[gz][gx].type === 'tilled') {
           this.cells[gz][gx].type = 'watered';
+          this.typeBuf[gz * this.size + gx] = 5;
           const ch = this.getChunkAt(gx, gz);
           if (ch) dirty.add(ch);
           count++;
@@ -439,10 +510,11 @@ export class TerrainChunks {
   public dryAllWateredTiles(): number {
     const dirty = new Set<ChunkData>();
     let count = 0;
-    for (let gz = 0; gz < GRID_SIZE; gz++) {
-      for (let gx = 0; gx < GRID_SIZE; gx++) {
+    for (let gz = 0; gz < this.size; gz++) {
+      for (let gx = 0; gx < this.size; gx++) {
         if (this.cells[gz][gx].type === 'watered') {
           this.cells[gz][gx].type = 'tilled';
+          this.typeBuf[gz * this.size + gx] = 4;
           const ch = this.getChunkAt(gx, gz);
           if (ch) dirty.add(ch);
           count++;
@@ -454,7 +526,7 @@ export class TerrainChunks {
   }
 
   public rebuildAll(): void {
-    for (const c of this.chunks) this.rebuildChunk(c);
+    for (const c of this.activeChunks.values()) this.rebuildChunk(c);
   }
 
   private hasExposedCliffSide(gx: number, gz: number, elev: number): boolean {
@@ -480,8 +552,8 @@ export class TerrainChunks {
   private rebuildChunk(chunk: ChunkData): void {
     const startGx = chunk.cx * CHUNK_SIZE;
     const startGz = chunk.cz * CHUNK_SIZE;
-    const endGx = startGx + CHUNK_SIZE;
-    const endGz = startGz + CHUNK_SIZE;
+    const endGx = Math.min(this.size, startGx + CHUNK_SIZE);
+    const endGz = Math.min(this.size, startGz + CHUNK_SIZE);
 
     let iGrass = 0, iPlaza = 0, iSand = 0, iDirt = 0, iBridge = 0, iRail = 0;
     let iTilled = 0, iWatered = 0, iFurrowT = 0, iFurrowW = 0;
@@ -558,21 +630,22 @@ export class TerrainChunks {
         this.dummy.updateMatrix();
 
         if (cell.type === 'grass') {
-          // Extend only exposed edges to keep adjoining top faces disjoint.
+          // Drooping rounded grass overhang lips along exposed cliff sides
           if (this.hasExposedCliffSide(gx, gz, cell.elevation)) {
             const lip = (x: number, z: number) => {
               const n = this.getCell(x,z);
-              return !n || n.type === 'water' || n.elevation < cell.elevation ? .085 : 0;
+              return !n || n.type === 'water' || n.elevation < cell.elevation ? 0.125 : 0;
             };
             const l=lip(gx-1,gz), r=lip(gx+1,gz), n=lip(gx,gz-1), b=lip(gx,gz+1);
-            this.dummy.scale.set(1+l+r,1,1+n+b);
-            this.dummy.position.set(wx+(r-l)/2,topY-.11,wz+(b-n)/2);
+            this.dummy.scale.set(1+l+r, 1.08, 1+n+b);
+            this.dummy.position.set(wx+(r-l)/2, topY-0.115, wz+(b-n)/2);
             this.dummy.updateMatrix();
           }
           chunk.grassMesh.setMatrixAt(iGrass, this.dummy.matrix);
-          let col = hash2(gx,gz) > .5 ? this.grassColorA : this.grassColorB;
-          if (cell.elevation >= 2 && hash2(gx,gz) > .44) col = this.grassColorHigh;
-          chunk.grassMesh.setColorAt(iGrass, this.applyTileJitter(col, gx, gz));
+          // Smooth organic world-space meadow patch variation (no harsh checkerboard!)
+          const wave = (Math.sin(gx * 0.21 + gz * 0.17) + Math.cos(gx * 0.13 - gz * 0.25)) * 0.25 + 0.5;
+          this.tmpColor.copy(this.grassColorB).lerp(cell.elevation >= 2 ? this.grassColorHigh : this.grassColorA, Math.max(0, Math.min(1, wave)));
+          chunk.grassMesh.setColorAt(iGrass, this.applyTileJitter(this.tmpColor, gx, gz));
           iGrass++;
         } else if (cell.type === 'sand') {
           chunk.sandMesh.setMatrixAt(iSand, this.dummy.matrix);
@@ -707,8 +780,9 @@ export class TerrainChunks {
   public update(elapsed: number, focusPos: THREE.Vector3, sunlight = 1): void {
     this.water.sunlight.value = Math.max(.12, Math.min(1,(sunlight-.9)*.65));
     this.water.time.value = elapsed;
+    this.streamChunksAround(focusPos);
 
-    for (const chunk of this.chunks) {
+    for (const chunk of this.activeChunks.values()) {
       const distSq = (chunk.centerX - focusPos.x) ** 2 + (chunk.centerZ - focusPos.z) ** 2;
       const visible = distSq <= this.maxChunkDistSq;
       chunk.group.visible = visible;

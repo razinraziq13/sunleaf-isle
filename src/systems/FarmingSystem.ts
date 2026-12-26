@@ -114,7 +114,8 @@ export class FarmingSystem {
     let grown = 0;
     const toGrow: { gx: number; gz: number; cropType: CropType; nextDays: number }[] = [];
     for (const c of this.crops.values()) {
-      if (season === 'winter' && !(greenhouseUnlocked && isInsideGreenhouse(c.gx, c.gz))) continue;
+      const winterHardy = c.cropType === 'frostberry';
+      if (season === 'winter' && !winterHardy && !(greenhouseUnlocked && isInsideGreenhouse(c.gx, c.gz))) continue;
       const cell = this.terrain.getCell(c.gx, c.gz);
       const maxDays = CROP_DEFS[c.cropType].growDays;
       if (cell && cell.type === 'watered' && c.daysGrown < maxDays) {
@@ -264,6 +265,37 @@ export class FarmingSystem {
       const glowRing = this.createGlowRing(0xff9aa6);
       g.add(glowRing);
       return { group: g, glowRing, glowMat };
+    }
+
+    // Seasonal Signature Crops (Summer Melon, Autumn Yam, Winter Frostberry)
+    if (cropType === 'melon' || cropType === 'yam' || cropType === 'frostberry') {
+      const bodyColor = cropType === 'melon' ? 0x62bd68 : cropType === 'yam' ? 0xa359a3 : 0x7fd4ff;
+      const emissiveColor = cropType === 'melon' ? 0x3b8a42 : cropType === 'yam' ? 0x6a316a : 0x5ab8f0;
+      const mat = new THREE.MeshStandardMaterial({
+        color: bodyColor,
+        emissive: stage === 2 ? emissiveColor : 0x000000,
+        emissiveIntensity: stage === 2 ? 0.35 : 0,
+        roughness: 0.7,
+        flatShading: true,
+      });
+      const r = stage === 1 ? 0.14 : cropType === 'melon' ? 0.27 : 0.21;
+      const body = new THREE.Mesh(
+        cropType === 'yam' ? new THREE.CapsuleGeometry(r * 0.65, r * 0.9, 5, 8) : new THREE.DodecahedronGeometry(r, 0),
+        mat,
+      );
+      body.position.y = r * 0.85;
+      body.castShadow = true;
+      g.add(body);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), leafLightMat);
+      leaf.scale.set(1.2, 0.35, 0.8);
+      leaf.position.set(0, r * 1.75, 0);
+      g.add(leaf);
+      if (stage === 2) {
+        const ring = this.createGlowRing(cropType === 'frostberry' ? 0xb5ecff : 0xffe48a);
+        g.add(ring);
+        return { group: g, glowRing: ring, glowMat: mat };
+      }
+      return { group: g };
     }
 
     // Pumpkin

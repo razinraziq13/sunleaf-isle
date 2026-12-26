@@ -8,6 +8,7 @@ export const defaults = {
   particles: true, zoom: 100, minimap: true, hints: true,
   forceTouch: false,
   showFps: false,
+  language: 'en' as 'en' | 'ms',
 };
 export type Settings = typeof defaults;
 const key = 'cozy_game_settings';
@@ -21,6 +22,7 @@ export function readSettings(): Settings {
       if (typeof value !== typeof defaults[field]) continue;
       if (field === 'shadows' && !['High', 'Medium', 'Off'].includes(value)) continue;
       if (field === 'quality' && !['Low', 'Balanced', 'High'].includes(value)) continue;
+      if (field === 'language' && !['en', 'ms'].includes(value)) continue;
       if (typeof value === 'number' && !(value >= (field === 'zoom' ? 25 : 0) && value <= (field === 'zoom' ? 200 : 100))) continue;
       Object.assign(settings, { [field]: value });
     }

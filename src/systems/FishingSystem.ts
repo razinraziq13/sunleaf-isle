@@ -33,6 +33,7 @@ export class FishingSystem {
   private onBite?: () => void;
   private currentBiome: WaterBiome = 'river';
   private isGoldRod = false;
+  private allowNocturnalOcean = false;
 
   private readonly projVec = new THREE.Vector3();
 
@@ -97,10 +98,12 @@ export class FishingSystem {
     targetWaterWorld: THREE.Vector3,
     biome: WaterBiome = 'river',
     isGoldRod = false,
+    allowNocturnalOcean = false,
   ): void {
     this.phase = 'waiting';
     this.currentBiome = biome;
     this.isGoldRod = isGoldRod;
+    this.allowNocturnalOcean = allowNocturnalOcean;
     this.bobberBasePos.copy(targetWaterWorld);
     this.bobberBasePos.y = -0.02;
     this.bobber.position.copy(this.bobberBasePos);
@@ -118,7 +121,7 @@ export class FishingSystem {
 
   public handleAction(): { result: 'caught'; fishType: FishType } | { result: 'too_early' } | null {
     if (this.phase === 'bite') {
-      const fishType = rollFishForBiome(this.currentBiome, this.isGoldRod);
+      const fishType = rollFishForBiome(this.currentBiome, this.isGoldRod, this.allowNocturnalOcean);
       this.resetVisuals();
       this.phase = 'idle';
       return { result: 'caught', fishType };

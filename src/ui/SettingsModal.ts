@@ -14,13 +14,16 @@ export function settingsModal(root: HTMLElement, settings: Settings, change: (s:
     <label>Shadows<select name="shadows"><option>High</option><option>Medium</option><option>Off</option></select></label>
     ${toggle('particles', 'Weather & ambient particles')}${slider('zoom', 'Camera zoom sensitivity')}
     <h3>Interface</h3>
+    <label>Language / Bahasa<select name="language"><option value="en">English</option><option value="ms">Bahasa Melayu</option></select></label>
     ${toggle('minimap', 'Show minimap')}${toggle('hints', 'Show control hints')}
     ${toggle('forceTouch', 'Force touch controls')}${toggle('showFps', 'Show FPS counter')}
     <button class="quiet">Reset Defaults</button><small role="status"></small></div>`;
   const qualitySel = root.querySelector<HTMLSelectElement>('select[name="quality"]')!;
   const shadowSel = root.querySelector<HTMLSelectElement>('select[name="shadows"]')!;
+  const langSel = root.querySelector<HTMLSelectElement>('select[name="language"]')!;
   qualitySel.value = settings.quality;
   shadowSel.value = settings.shadows;
+  langSel.value = settings.language;
   function apply(next: Settings) {
     root.querySelector('small')!.textContent = change(next) ? '' : 'Settings will only apply for this session.';
   }

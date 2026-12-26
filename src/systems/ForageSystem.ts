@@ -172,6 +172,23 @@ export class ForageSystem {
     return this.digSpots.some((d) => !d.dug && d.gx === gx && d.gz === gz);
   }
 
+  public getNearestDigSpotWorld(pos: THREE.Vector3, maxDist = 14): { wx: number; wz: number } | null {
+    let best: { wx: number; wz: number } | null = null;
+    let bestDistSq = maxDist * maxDist;
+    for (const d of this.digSpots) {
+      if (d.dug) continue;
+      const w = this.terrain.gridToWorld(d.gx, d.gz);
+      const dx = w.wx - pos.x;
+      const dz = w.wz - pos.z;
+      const distSq = dx * dx + dz * dz;
+      if (distSq <= bestDistSq) {
+        bestDistSq = distSq;
+        best = w;
+      }
+    }
+    return best;
+  }
+
   public digAt(gx: number, gz: number): { reward: 'fossil' | 'shinyShell' | 'strawberrySeed' | 'pumpkinSeed' | 'coins'; amount: number } | null {
     const spot = this.digSpots.find((d) => !d.dug && d.gx === gx && d.gz === gz);
     if (!spot) return null;

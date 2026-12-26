@@ -34,6 +34,7 @@ export class PlayerController {
   private pinchDist = 0;
 
   private readonly moveSpeed = 5.0;
+  public sprintMultiplier = 1.6;
   private readonly playerRadius = 0.32;
   private readonly cameraPitch = THREE.MathUtils.degToRad(45);
 
@@ -301,7 +302,7 @@ export class PlayerController {
       const moveZ = -inputX * sin + inputZ * cos;
 
       const curGrid = this.terrain.worldToGrid(this.position.x, this.position.z);
-      const activeSpeed = this.moveSpeed * (this.isSprinting ? 1.6 : 1.0);
+      const activeSpeed = this.moveSpeed * (this.isSprinting ? this.sprintMultiplier : 1.0);
       const nextX = this.position.x + moveX * activeSpeed * dt;
       const nextZ = this.position.z + moveZ * activeSpeed * dt;
 

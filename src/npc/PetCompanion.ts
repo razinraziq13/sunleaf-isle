@@ -22,7 +22,18 @@ export class PetCompanion {
   private hopTimer = 0;
   private chaseTimer = 0;
   private chaseCooldown = 8;
-  private chaseTarget: THREE.Vector3 | null = null;
+  private readonly catMeshGroup = new THREE.Group();
+  private catEnabled = false;
+  private sniffTarget: { wx: number; wz: number } | null = null;
+
+  public setCatAdopted(adopted: boolean): void {
+    this.catEnabled = adopted;
+    this.catMeshGroup.visible = adopted;
+  }
+
+  public setDigSpotHint(target: { wx: number; wz: number } | null): void {
+    this.sniffTarget = target;
+  }
 
   constructor(
     terrain: TerrainGrid,
@@ -118,7 +129,33 @@ export class PetCompanion {
     this.group.traverse((obj) => {
       obj.userData.isPet = true;
     });
+
+    // Cozy secondary companion: Calico Cat (visible once adopted!)
+    const catBody = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.13, 0.18, 4, 8),
+      new THREE.MeshStandardMaterial({ color: 0xfff3de, roughness: 0.82, flatShading: true }),
+    );
+    catBody.rotation.x = Math.PI / 2;
+    catBody.position.set(-0.78, 0.22, -0.35);
+    const catHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.15, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xe39454, roughness: 0.8, flatShading: true }),
+    );
+    catHead.position.set(-0.78, 0.36, -0.15);
+    for (const sx of [-0.07, 0.07]) {
+      const ear = new THREE.Mesh(
+        new THREE.ConeGeometry(0.05, 0.11, 4),
+        new THREE.MeshStandardMaterial({ color: 0x4a3525 }),
+      );
+      ear.position.set(-0.78 + sx, 0.5, -0.15);
+      this.catMeshGroup.add(ear);
+    }
+    this.catMeshGroup.add(catBody, catHead);
+    this.catMeshGroup.visible = false;
+    this.group.add(this.catMeshGroup);
   }
+
+  private chaseTarget: THREE.Vector3 | null = null;
 
   public setPosition(wx: number, wz: number): void {
     const g = this.terrain.worldToGrid(wx, wz);
@@ -162,6 +199,12 @@ export class PetCompanion {
       targetZ = campfirePos.z + 1.1;
       stopDist = 0.45;
       maxSpeed = 2.6;
+    } else if (this.sniffTarget && Math.hypot(this.sniffTarget.wx - playerPos.x, this.sniffTarget.wz - playerPos.z) < 9.5) {
+      // Friendly pets sniff out nearby hidden buried Dig Spots!
+      targetX = this.sniffTarget.wx;
+      targetZ = this.sniffTarget.wz;
+      stopDist = 0.55;
+      maxSpeed = 3.4;
     } else {
       // Occasional playful butterfly chase when near player
       this.chaseCooldown -= dt;
@@ -251,16 +294,20 @@ export class PetCompanion {
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.facing;
 
-    // Floating heart/paw bubble when near player
-    if (!hideBubble && this.isNearPlayer(playerPos)) {
+    // Floating heart/paw/sniff bubble when near player
+    const nearDig = !!this.sniffTarget && Math.hypot(this.sniffTarget.wx - this.pos.x, this.sniffTarget.wz - this.pos.z) < 1.5;
+    if (!hideBubble && (this.isNearPlayer(playerPos) || nearDig)) {
       this.projVec.set(this.pos.x, this.pos.y + 0.95, this.pos.z);
       this.projVec.project(this.camera);
       this.bubbleEl.style.left = `${Math.round((this.projVec.x * 0.5 + 0.5) * window.innerWidth)}px`;
       this.bubbleEl.style.top = `${Math.round((-this.projVec.y * 0.5 + 0.5) * window.innerHeight)}px`;
-      this.bubbleEl.textContent = this.hopTimer > 0 ? '♥' : '🐾';
+      this.bubbleEl.textContent = this.hopTimer > 0 ? '♥' : nearDig ? '✨' : '🐾';
       this.bubbleEl.classList.add('visible');
     } else {
       this.bubbleEl.classList.remove('visible');
+    }
+    if (this.catEnabled) {
+      this.catMeshGroup.position.y = Math.abs(Math.sin(elapsed * 2.2)) * 0.03;
     }
   }
 }
