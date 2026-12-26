@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
     "electron:dev": "electron . --dev",
-    "build:win": "npm run build && electron-builder --win",
+    "build:win": "npm run build && electron-builder --win --publish never",
     "sync:android": "npm run build && npx cap sync android"
   },
   "build": {
@@ -36,7 +36,7 @@
     "nsis": {
       "artifactName": "Sunleaf-Isle-Windows-Setup.exe",
       "oneClick": false,
-      "allowToChangeDirectory": true
+      "allowToChangeInstallationDirectory": true
     }
   },
   "dependencies": {
