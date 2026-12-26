@@ -57,9 +57,10 @@ export class TerrainChunks {
   public readonly cells: TileCell[][];
   public readonly size: number;
 
-  // Compact flat typed-array tile backing store (< 300 KB even on 300x300!)
+  // Compact flat typed-array tile backing store (~1.08 MB RAM even on 600x600!)
   private readonly typeBuf: Uint8Array;
   private readonly elevBuf: Uint8Array;
+  private readonly zoneBuf: Uint8Array;
   private static readonly TYPE_IDS: TileType[] = ['water', 'sand', 'grass', 'dirt', 'tilled', 'watered', 'ramp', 'bridge'];
 
   private readonly chunksPerSide: number;
@@ -137,12 +138,14 @@ export class TerrainChunks {
     this.chunksPerSide = Math.ceil(this.size / CHUNK_SIZE);
     this.typeBuf = new Uint8Array(this.size * this.size);
     this.elevBuf = new Uint8Array(this.size * this.size);
+    this.zoneBuf = new Uint8Array(this.size * this.size);
     for (let gz = 0; gz < this.size; gz++) {
       for (let gx = 0; gx < this.size; gx++) {
         const idx = gz * this.size + gx;
         const c = cells[gz][gx];
         this.typeBuf[idx] = Math.max(0, TerrainChunks.TYPE_IDS.indexOf(c.type));
         this.elevBuf[idx] = c.elevation;
+        this.zoneBuf[idx] = gx >= town.x0 && gx <= town.x1 && gz >= town.z0 && gz <= town.z1 ? 1 : 0;
       }
     }
     this.group.name = 'TerrainChunks';
@@ -187,7 +190,7 @@ export class TerrainChunks {
     seabed.position.y = -0.34;
     this.group.add(seabed);
 
-    const pilings = new THREE.InstancedMesh(new THREE.CylinderGeometry(.105,.125,1,8), this.railMat, this.size*4);
+    const pilings = new THREE.InstancedMesh(new THREE.CylinderGeometry(.105,.125,1,8), this.railMat, Math.min(2400, this.size*4));
     pilings.count = 0;
     pilings.castShadow = true;
     for (const row of cells) for (const tile of row) {

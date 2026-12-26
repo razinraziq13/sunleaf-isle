@@ -8,6 +8,7 @@ export class IntroSystem {
   private readonly wake: THREE.Mesh[] = [];
   private readonly overlay: HTMLElement;
   private readonly captionEl: HTMLElement;
+  private readonly questPill: HTMLElement;
   private elapsed = 0;
   private readonly duration = 9.5;
   private pierWorld = new THREE.Vector3();
@@ -64,10 +65,20 @@ export class IntroSystem {
     `;
     uiRoot.appendChild(this.overlay);
     this.captionEl = this.overlay.querySelector('#intro-caption')!;
+    this.questPill = document.createElement('div');
+    this.questPill.className = 'checklist-card';
+    this.questPill.style.top = 'max(68px, calc(env(safe-area-inset-top) + 56px))';
+    this.questPill.hidden = true;
+    uiRoot.appendChild(this.questPill);
     this.overlay.querySelector('#intro-skip-btn')!.addEventListener('click', (e) => {
       e.stopPropagation();
       this.finish();
     });
+  }
+
+  public setQuestHint(text: string | null): void {
+    this.questPill.hidden = !text;
+    if (text) this.questPill.textContent = text;
   }
 
   public start(pierWorld: THREE.Vector3, cottageWorld: THREE.Vector3, onFinish: () => void): void {

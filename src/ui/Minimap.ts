@@ -85,18 +85,22 @@ export class Minimap {
 
   public rebuildTerrain(terrain: TerrainGrid, palette: SeasonPalette): void {
     const n = terrain.size;
-    if (this.offWidth !== n) {
-      this.offWidth = n;
-      this.offscreen.width = n;
-      this.offscreen.height = n;
+    const step = n >= 400 ? 2 : 1;
+    const ow = Math.ceil(n / step);
+    if (this.offWidth !== ow) {
+      this.offWidth = ow;
+      this.offscreen.width = ow;
+      this.offscreen.height = ow;
     }
-    const img = this.offCtx.createImageData(n, n);
+    const img = this.offCtx.createImageData(ow, ow);
     const data = img.data;
     const hexToRgb = (hex: number): [number, number, number] => [
       (hex >> 16) & 255, (hex >> 8) & 255, hex & 255,
     ];
-    for (let gz = 0; gz < n; gz++) {
-      for (let gx = 0; gx < n; gx++) {
+    for (let oz = 0; oz < ow; oz++) {
+      const gz = Math.min(n - 1, oz * step);
+      for (let ox = 0; ox < ow; ox++) {
+        const gx = Math.min(n - 1, ox * step);
         const cell = terrain.cells[gz][gx];
         let hex = palette.water;
         if (cell.type === 'grass') hex = cell.elevation >= 3 ? 0xa3de90 : cell.elevation >= 2 ? palette.grassHigh : palette.grassA;
@@ -107,7 +111,7 @@ export class Minimap {
         else if (cell.type === 'ramp') hex = 0xe3b478;
         else if (cell.type === 'bridge') hex = 0xb8824d;
         const [r, g, b] = hexToRgb(hex);
-        const i = (gz * n + gx) * 4;
+        const i = (oz * ow + ox) * 4;
         data[i] = r;
         data[i + 1] = g;
         data[i + 2] = b;
@@ -135,7 +139,8 @@ export class Minimap {
     this.lastDrawTime = nowMs;
 
     const sz = this.canvas.width;
-    const s = sz / this.offWidth;
+    const worldN = this.offWidth >= 200 ? 600 : this.offWidth;
+    const s = sz / worldN;
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, sz, sz);

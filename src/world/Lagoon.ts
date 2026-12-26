@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 type WaterGrid = { type: string }[][];
 
-// A continuous SDF keeps the surf seamless across chunk seams (2x on huge maps for fast startup).
+// A continuous SDF keeps the surf seamless across chunk seams (1x on 600x600 for ~360 KB GPU texture & instant boot).
 function shoreline(cells: WaterGrid) {
-  const scale = cells.length > 128 ? 2 : 4;
-  const shift = scale === 4 ? 2 : 1;
+  const scale = cells.length >= 400 ? 1 : cells.length > 128 ? 2 : 4;
+  const shift = scale === 4 ? 2 : scale === 2 ? 1 : 0;
   const mask = scale - 1;
   const n = cells.length * scale;
-  const stepCard = scale === 4 ? 12 : 24;
-  const stepDiag = scale === 4 ? 17 : 34;
+  const stepCard = scale === 4 ? 12 : scale === 2 ? 24 : 48;
+  const stepDiag = scale === 4 ? 17 : scale === 2 ? 34 : 68;
   const d = new Uint8Array(n * n).fill(255);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const type = cells[y >> shift][x >> shift].type;
     if (type !== 'water' && type !== 'bridge') d[y * n + x] = 0;
-    if (type === 'bridge' && ((x & mask) === 0 || (x & mask) === mask) && (y & mask) === (scale >> 1)) d[y * n + x] = 0;
+    if (scale > 1 && type === 'bridge' && ((x & mask) === 0 || (x & mask) === mask) && (y & mask) === (scale >> 1)) d[y * n + x] = 0;
   }
   for (const step of [1, -1]) {
     for (let i = 0; i < d.length; i++) {

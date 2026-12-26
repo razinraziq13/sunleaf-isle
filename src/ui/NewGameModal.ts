@@ -2,8 +2,6 @@ import {
   createDefaultAppearance,
   type HairStyle,
   type HatId,
-  type IslandArchetype,
-  type MapSize,
   type PlayerAppearance,
 } from '../types';
 import type { CharacterPreview } from '../player/CharacterPreview';
@@ -26,19 +24,6 @@ export const STARTER_HAT_OPTIONS: { id: HatId; label: string }[] = [
   { id: 'strawHat', label: 'Straw Hat' },
   { id: 'frogHood', label: 'Frog Hood' },
   { id: 'cozyBeanie', label: 'Beanie' },
-];
-
-const MAP_SIZES: { value: MapSize; label: string; desc: string }[] = [
-  { value: 128, label: '128×128', desc: 'Cozy' },
-  { value: 224, label: '224×224', desc: 'Grand' },
-  { value: 300, label: '300×300', desc: 'Vast' },
-];
-
-const ARCHETYPES: { value: IslandArchetype; icon: string; label: string }[] = [
-  { value: 'classic', icon: '🌿', label: 'Sunleaf Classic' },
-  { value: 'archipelago', icon: '🏝️', label: 'Tropical Archipelago' },
-  { value: 'highland', icon: '⛰️', label: 'Highland Valley' },
-  { value: 'riverlands', icon: '🌸', label: 'Blossom Riverlands' },
 ];
 
 function pick<T>(list: readonly T[]): T {
@@ -72,8 +57,6 @@ export function setupNewGame(
   const files = listSlots();
   const first = selected ?? files.find((f) => f.raw === null) ?? files[0];
   let appearance: PlayerAppearance = createDefaultAppearance();
-  let mapSize: MapSize = 128;
-  let archetype: IslandArchetype = 'classic';
 
   root.innerHTML = `
     <form class="creator-grid">
@@ -81,7 +64,7 @@ export function setupNewGame(
         <canvas class="creator-canvas" width="240" height="270" aria-label="Live 3D character preview. Drag to spin."></canvas>
         <div class="creator-hint">Drag or swipe to spin 360°</div>
         <button type="button" class="creator-random-btn" id="creator-random">🎲 Randomize</button>
-        <div class="creator-world-badge" id="creator-world-badge">128×128 Cozy • Sunleaf Classic</div>
+        <div class="creator-world-badge" id="creator-world-badge">Sunleaf Isle • 600×600 World</div>
       </div>
       <div class="creator-controls-pane">
         <div class="creator-row-2">
@@ -94,38 +77,19 @@ export function setupNewGame(
         <div class="creator-group"><span class="creator-label">Shirt Color</span><div class="swatch-row" data-group="shirtColor"></div></div>
         <div class="creator-group"><span class="creator-label">Pants / Overalls</span><div class="swatch-row" data-group="pantsColor"></div></div>
         <div class="creator-group"><span class="creator-label">Starter Hat</span><div class="pill-row" data-group="hat"></div></div>
-        <div class="creator-group">
-          <span class="creator-label">World Size</span>
-          <div class="pill-row">${MAP_SIZES.map(
-            (m) => `<button type="button" class="pill-btn${m.value === mapSize ? ' active' : ''}" data-size="${m.value}">${m.label} <small>${m.desc}</small></button>`,
-          ).join('')}</div>
-        </div>
-        <div class="creator-group">
-          <span class="creator-label">Island Type</span>
-          <div class="archetype-grid">${ARCHETYPES.map(
-            (a) => `<button type="button" class="arch-btn${a.value === archetype ? ' active' : ''}" data-arch="${a.value}">${a.icon} ${a.label}</button>`,
-          ).join('')}</div>
-        </div>
         <fieldset class="slot-picker"><legend>Save slot</legend>${files
           .map(
             (f) =>
               `<label><input type="radio" name="slot" value="${f.slot}" ${first.slot === f.slot ? 'checked' : ''}>Slot ${f.slot}<small>${f.data?.farmName ?? (f.raw === null ? 'Empty' : 'Unreadable')}</small></label>`,
           )
           .join('')}</fieldset>
-        <button class="primary creator-start-btn" type="submit">Start Farm</button>
+        <button class="primary creator-start-btn" type="submit">Start Adventure</button>
       </div>
     </form>
   `;
 
   const previewCanvas = root.querySelector<HTMLCanvasElement>('.creator-canvas')!;
-  const badgeEl = root.querySelector<HTMLElement>('#creator-world-badge')!;
   preview.attach(previewCanvas, appearance);
-
-  const updateBadge = () => {
-    const sz = MAP_SIZES.find((m) => m.value === mapSize)!;
-    const ar = ARCHETYPES.find((a) => a.value === archetype)!;
-    badgeEl.textContent = `${sz.label} ${sz.desc} • ${ar.label}`;
-  };
 
   const renderSwatches = (key: 'skinTone' | 'hairColor' | 'shirtColor' | 'pantsColor', list: string[]) => {
     const row = root.querySelector<HTMLElement>(`[data-group="${key}"]`)!;
@@ -196,26 +160,6 @@ export function setupNewGame(
     syncAllAppearanceUI();
   };
 
-  root.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((btn) => {
-    btn.onclick = () => {
-      mapSize = Number(btn.dataset.size) as MapSize;
-      root.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((b) =>
-        b.classList.toggle('active', Number(b.dataset.size) === mapSize),
-      );
-      updateBadge();
-    };
-  });
-
-  root.querySelectorAll<HTMLButtonElement>('[data-arch]').forEach((btn) => {
-    btn.onclick = () => {
-      archetype = btn.dataset.arch as IslandArchetype;
-      root.querySelectorAll<HTMLButtonElement>('[data-arch]').forEach((b) =>
-        b.classList.toggle('active', b.dataset.arch === archetype),
-      );
-      updateBadge();
-    };
-  });
-
   root.querySelector('form')!.onsubmit = (e) => {
     e.preventDefault();
     const values = new FormData(e.target as HTMLFormElement);
@@ -228,7 +172,7 @@ export function setupNewGame(
     const file = files[Number(values.get('slot')) - 1];
     if (replaceAllowed(file)) {
       preview.detach();
-      const setup: NewFarm = { playerName, farmName, appearance: { ...appearance }, mapSize, archetype };
+      const setup: NewFarm = { playerName, farmName, appearance: { ...appearance } };
       start(file, setup);
     }
   };

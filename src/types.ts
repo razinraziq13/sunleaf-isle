@@ -1,5 +1,5 @@
-export const GRID_SIZE = 128;
-export type MapSize = 128 | 224 | 300;
+export const GRID_SIZE = 600;
+export type MapSize = 128 | 224 | 300 | 600;
 export type IslandArchetype = 'classic' | 'archipelago' | 'highland' | 'riverlands';
 export type HairStyle = 'short' | 'bob' | 'ponytail' | 'curly';
 export const CHUNK_SIZE = 16;
@@ -17,7 +17,20 @@ export type TileType = 'water' | 'sand' | 'grass' | 'dirt' | 'tilled' | 'watered
 
 export type RampDir = 'N' | 'S' | 'E' | 'W';
 
-export type FastTravelId = 'homestead' | 'plaza' | 'pineWoods' | 'goldenCoast' | 'westCove' | 'eastWilds';
+export type FastTravelId =
+  | 'homestead'
+  | 'plaza'
+  | 'pineWoods'
+  | 'goldenCoast'
+  | 'westCove'
+  | 'eastWilds'
+  | 'beachPier'
+  | 'townSquare'
+  | 'grandpaFarm'
+  | 'forestEdge'
+  | 'minesBase'
+  | 'monsterOutpost'
+  | 'watchTower';
 
 export type WaterBiome = 'river' | 'lake' | 'ocean' | 'cave' | 'reef';
 
@@ -263,6 +276,11 @@ export interface V3SaveState {
     bugsCaught: number;
   };
   scrapbookPhotos: ScrapbookPhoto[];
+  farmKeyUnlocked?: boolean;
+  plot1Owned?: boolean;
+  plot2Owned?: boolean;
+  swordTier?: 1 | 2;
+  ruinsChestDay?: number;
 }
 
 export function createDefaultV3State(isNewGame = false): V3SaveState {
@@ -292,6 +310,11 @@ export function createDefaultV3State(isNewGame = false): V3SaveState {
       bugsCaught: 0,
     },
     scrapbookPhotos: [],
+    farmKeyUnlocked: !isNewGame,
+    plot1Owned: false,
+    plot2Owned: false,
+    swordTier: 1,
+    ruinsChestDay: 0,
   };
 }
 

@@ -150,7 +150,7 @@ function boot(): void {
   island.add(terrain.group, props.group);
 
   const sun = new DayCycleSystem(island, factor => props.setLanternGlow(factor));
-  const center = terrain.gridToWorld(69, 55);
+  const center = terrain.gridToWorld(layout.fountainTile.gx, layout.fountainTile.gz);
   const focus = new THREE.Vector3(center.wx, 1.5, center.wz);
   sun.setProgress(0.36);
   sun.followTarget(focus);

@@ -536,6 +536,11 @@ export function parseSave(raw: string): FarmSave | undefined {
                       .filter((p) => p && typeof p.id === 'string' && typeof p.label === 'string' && typeof p.dataUrl === 'string' && p.dataUrl.startsWith('data:image/'))
                       .slice(0, 6)
                   : [],
+                farmKeyUnlocked: r.farmKeyUnlocked !== false,
+                plot1Owned: r.plot1Owned === true,
+                plot2Owned: r.plot2Owned === true,
+                swordTier: r.swordTier === 2 ? 2 : 1,
+                ruinsChestDay: typeof r.ruinsChestDay === 'number' && Number.isFinite(r.ruinsChestDay) ? Math.floor(r.ruinsChestDay) : 0,
               };
             })(),
           }

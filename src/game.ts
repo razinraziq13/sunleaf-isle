@@ -38,7 +38,9 @@ import {
   type ToolTiers,
   type WeatherType,
 } from './types';
-import { generateIsland, getWaterBiome, isInsideFarmPlot } from './world/IslandGenerator';
+import { generateIsland, getWaterBiome, isInsideFarmPlot, setFarmUnlockState } from './world/IslandGenerator';
+import { WorldLandmarks600 } from './world/WorldLandmarks600';
+import { MonsterSystem } from './world/MonsterSystem';
 import { TerrainGrid } from './world/TerrainGrid';
 import { PropsManager } from './world/Props';
 import { InteriorRoom } from './world/InteriorRoom';
@@ -191,13 +193,19 @@ export function createGame(
   townInteriorGroup.visible = false;
   scene.add(townInteriorGroup);
 
-  // --- Build Outdoor World ---
-  const worldSize: MapSize = setup?.mapSize ?? saved?.v2?.mapSize ?? 128;
-  const worldArchetype: IslandArchetype = setup?.archetype ?? saved?.v2?.archetype ?? 'classic';
+  // --- Build Outdoor World (Single iconic handcrafted 600x600 island!) ---
+  const worldSize: MapSize = 600;
+  const worldArchetype: IslandArchetype = 'classic';
   const layout = generateIsland(worldSize, worldArchetype);
   setActiveZones(layout.zones);
   const terrain = new TerrainGrid(layout.grid, layout.zones.TOWN);
   outdoorGroup.add(terrain.group);
+
+  const landmarks600 = new WorldLandmarks600(terrain, layout);
+  outdoorGroup.add(landmarks600.group);
+
+  const monsters = new MonsterSystem(terrain, layout.zones.MONSTER_ZONE, layout.ruinsChestTiles);
+  outdoorGroup.add(monsters.group);
 
   const props = new PropsManager(terrain, layout);
   outdoorGroup.add(props.group);
@@ -354,6 +362,11 @@ export function createGame(
   props.setCottageTier(v3.cottageTier);
   props.setCottagePaint(v3.cottagePaint.roofColor, v3.cottagePaint.wallColor);
   interiorRoom.setTier(v3.cottageTier);
+  setFarmUnlockState(Boolean(v3.plot1Owned), Boolean(v3.plot2Owned));
+  landmarks600.setFarmKeyUnlocked(v3.farmKeyUnlocked !== false);
+  landmarks600.setPlotOwned(1, Boolean(v3.plot1Owned));
+  landmarks600.setPlotOwned(2, Boolean(v3.plot2Owned));
+  monsters.syncDailyChests(v3.ruinsChestDay === day);
   let scooterActive = false;
   let detectorPingTimer = 0;
   const buriedTreasures: { gx: number; gz: number; found: boolean }[] = [];
@@ -1206,6 +1219,14 @@ export function createGame(
     fishing.cancel();
     if (!justCompleted) audio.playDialogueBlip();
     npcs.startTalking(npcId, controller.position);
+    if (npcId === 'pip' && v3.farmKeyUnlocked === false) {
+      v3.farmKeyUnlocked = true;
+      landmarks600.setFarmKeyUnlocked(true);
+      introSystem.setQuestHint(null);
+      audio.playQuestComplete();
+      hud.showToast("🔑 Pip handed you Grandpa's Farm Key! Cross the North Bridge past the NPC House to enter your farm.", 5200);
+      persistState();
+    }
     const q = quests.dailyQuests[npcId];
     dialogueModal.open({
       npcId,
@@ -1426,9 +1447,14 @@ export function createGame(
         v3.introSeen = true;
         controller.inputBlocked = false;
         starterChecklist.render(v3.checklist);
+        if (v3.farmKeyUnlocked === false) {
+          introSystem.setQuestHint("🔑 Find Pip in Town for the Key to Late Grandpa's Farm");
+        }
         persistState();
       },
     );
+  } else if (v3.farmKeyUnlocked === false) {
+    introSystem.setQuestHint("🔑 Find Pip in Town for the Key to Late Grandpa's Farm");
   }
 
   const libraryModal = new LibraryModal(uiRoot, () => audio.playUiClick());
@@ -2258,6 +2284,7 @@ export function createGame(
         if (windmillFinished) parts.push('Artisan Flour ready at Windmill!');
         if (hybridNote) parts.push(hybridNote);
         if (merchantBoat.syncDay(day)) parts.push("⚓ Captain Koko's Merchant Boat docked at Golden Coast!");
+        monsters.syncDailyChests(false);
         checkStarterStep('slept');
         if (grown > 0) parts.push(`${grown} crop${grown === 1 ? '' : 's'} grew`);
         if (autoRes.wateredCount > 0) parts.push(`Sprinklers watered ${autoRes.wateredCount}`);
@@ -2677,6 +2704,81 @@ export function createGame(
       controller.clearKeys();
       audio.playUiClick();
       merchantModal.open(day, coins, unlockedHats);
+      return true;
+    }
+
+    // 1b. Locked Grandpa's Farm Gate
+    if (landmarks600.isNearFarmGate(controller.position)) {
+      hud.showToast("🔒 Locked — Find Pip in Town to get Grandpa's Farm Key!", 3200);
+      return true;
+    }
+
+    // 1c. Buyable Plot 1 (20,000g) & Plot 2 (100,000g) signs
+    if (landmarks600.isNearPlot1Sign(controller.position)) {
+      if (coins >= 20000) {
+        if (window.confirm('Buy Plot 1 expansion for 20,000g?')) {
+          coins -= 20000;
+          v3.plot1Owned = true;
+          setFarmUnlockState(true, Boolean(v3.plot2Owned));
+          landmarks600.setPlotOwned(1, true);
+          audio.playQuestComplete();
+          hud.showToast('🎉 Plot 1 unlocked! You can now farm & build north of Grandpa’s Farm!', 4200);
+          refreshUI();
+          persistState();
+        }
+      } else {
+        hud.showToast(`🏷️ Plot 1 For Sale — 20,000g (Have: ${coins}g)`, 2800);
+      }
+      return true;
+    }
+    if (landmarks600.isNearPlot2Sign(controller.position)) {
+      if (coins >= 100000) {
+        if (window.confirm('Buy Plot 2 expansion for 100,000g?')) {
+          coins -= 100000;
+          v3.plot2Owned = true;
+          setFarmUnlockState(Boolean(v3.plot1Owned), true);
+          landmarks600.setPlotOwned(2, true);
+          audio.playQuestComplete();
+          hud.showToast('🎉 Plot 2 unlocked! Enjoy the massive east farm expansion!', 4200);
+          refreshUI();
+          persistState();
+        }
+      } else {
+        hud.showToast(`🏷️ Plot 2 For Sale — 100,000g (Have: ${coins}g)`, 2800);
+      }
+      return true;
+    }
+
+    // 1d. Ancient Ruins daily treasure chest
+    const chest = monsters.collectChestNear(controller.position);
+    if (chest) {
+      v3.ruinsChestDay = day;
+      coins += chest.coins;
+      inventory.ores[chest.ore] = (inventory.ores[chest.ore] ?? 0) + 1;
+      audio.playQuestComplete();
+      particles.spawnSparkles(chest.pos, 0xf7c948);
+      hud.showToast(`🗝️ Ruins Chest! +${chest.coins}g & +1 ${ORE_DEFS[chest.ore].name}!`, 3400);
+      refreshUI();
+      persistState();
+      return true;
+    }
+
+    // 1e. Cozy Monster bonk (Wooden Sword!)
+    const bonk = monsters.swingSword(controller.position, controller.facingAngle, v3.swordTier ?? 1);
+    if (bonk) {
+      playerModel.triggerSwing();
+      particles.spawnSparkles(bonk.pos, 0xffe46b);
+      if (bonk.coins > 0) {
+        coins += bonk.coins;
+        if (bonk.ore) inventory.ores[bonk.ore] = (inventory.ores[bonk.ore] ?? 0) + 1;
+        audio.playHarvest();
+        hud.showToast(`⚔️ Bonked ${bonk.name}! +${bonk.coins}g${bonk.ore ? ` & +1 ${ORE_DEFS[bonk.ore].name}` : ''}`, 2400);
+        refreshUI();
+        persistState();
+      } else {
+        audio.playTill();
+        hud.showToast(`Bonk! ${bonk.name}`, 1200);
+      }
       return true;
     }
 
@@ -4068,6 +4170,16 @@ export function createGame(
       }
       communityProjects.update(dt, elapsed, dayCycle.getTimeOfDay() === 'twilight');
       merchantBoat.update(elapsed, dayCycle.getTimeOfDay() === 'twilight');
+      landmarks600.update(dt, dayCycle.getTimeOfDay() === 'twilight');
+      const mState = monsters.update(dt, elapsed, controller.position, modalPaused || introSystem.isActive);
+      if (mState.fainted) {
+        const fw = terrain.gridToWorld(layout.fountainTile.gx, layout.fountainTile.gz + 2);
+        controller.setPosition(fw.wx, fw.wz);
+        hud.showToast('💫 You rested up at Town Clinic! Hearts restored.', 3400);
+      } else if (mState.bumped) {
+        audio.playTill();
+        hud.showToast(`Ouch! Hearts left: ${monsters.playerHearts}/3`, 1600);
+      }
       if (introSystem.isActive) {
         introSystem.update(dt, camera, controller.position);
       } else {
