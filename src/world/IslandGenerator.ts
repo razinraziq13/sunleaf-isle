@@ -8,7 +8,16 @@ import {
   type WaterBiome,
 } from '../types';
 
-export const FARM_PLOT_BOUNDS = { x0: 18, z0: 46, x1: 47, z1: 73 };
+export const ZONES = {
+  FARM_PLOT: { x0: 18, z0: 46, x1: 47, z1: 73 },
+  TOWN: { x0: 52, z0: 42, x1: 80, z1: 72 },
+  PINE_WOODS: { x0: 10, z0: 10, x1: 51, z1: 45 },
+  CLIFF: { x0: 52, z0: 10, x1: 118, z1: 41 },
+  BEACH: { x0: 10, z0: 86, x1: 118, z1: 127 },
+  MEADOW: { x0: 81, z0: 42, x1: 118, z1: 85 },
+} as const;
+
+export const FARM_PLOT_BOUNDS = ZONES.FARM_PLOT;
 export const GREENHOUSE_BOUNDS = { x0: 38, z0: 49, x1: 40, z1: 51 };
 
 export function isInsideGreenhouse(gx: number, gz: number): boolean {
@@ -67,11 +76,23 @@ export interface IslandLayout {
   cafeAnchor: GridCoord;
   cafeTiles: GridCoord[];
   noraTile: GridCoord;
+  cafeTableTiles: GridCoord[];
+  floraAnchor: GridCoord;
+  floraTiles: GridCoord[];
+  floraNpcTile: GridCoord;
+  schoolAnchor: GridCoord;
+  schoolTiles: GridCoord[];
+  flagpoleTile: GridCoord;
+  libraryAnchor: GridCoord;
+  libraryTiles: GridCoord[];
+  libraryDoorTile: GridCoord;
+  readingBenchTile: GridCoord;
+  fountainBenchTiles: GridCoord[];
   streetlampTiles: GridCoord[];
   campfireTile: GridCoord;
   bulletinTile: GridCoord;
   plazaLogTiles: GridCoord[];
-  villagerCottages: { id: 'milo' | 'luna'; anchor: GridCoord; roofColor: number }[];
+  villagerCottages: { id: 'milo' | 'luna' | 'hana' | 'idris'; anchor: GridCoord; roofColor: number }[];
   caveEntranceAnchor: GridCoord;
   caveEntranceTiles: GridCoord[];
   caveDoorTile: GridCoord;
@@ -112,20 +133,21 @@ function setRect(
   z1: number,
   type: TileCell['type'],
   elevation: number,
+  noProp = false,
 ): void {
   for (let gz = Math.max(0, z0); gz <= Math.min(GRID_SIZE - 1, z1); gz++) {
     for (let gx = Math.max(0, x0); gx <= Math.min(GRID_SIZE - 1, x1); gx++) {
-      grid[gz][gx] = { gx, gz, type, elevation };
+      grid[gz][gx] = { gx, gz, type, elevation, ...(noProp ? { noProp: true } : {}) };
     }
   }
 }
 
 function makeRamp(grid: TileCell[][], gx: number, gz: number, lowElev: number, dir: RampDir): void {
-  grid[gz][gx] = { gx, gz, type: 'ramp', elevation: lowElev, rampDir: dir };
+  grid[gz][gx] = { gx, gz, type: 'ramp', elevation: lowElev, rampDir: dir, noProp: true };
 }
 
 function makeBridge(grid: TileCell[][], gx: number, gz: number, elevation = 1): void {
-  grid[gz][gx] = { gx, gz, type: 'bridge', elevation };
+  grid[gz][gx] = { gx, gz, type: 'bridge', elevation, noProp: true };
 }
 
 function hash2(x: number, z: number): number {
@@ -192,9 +214,9 @@ export function generateIsland(): IslandLayout {
   // --- DISTRICT 3: Whispering Pine Woods (North-West, elevation 2) ---
   setRect(grid, 18, 16, 54, 38, 'grass', 2);
   for (let gx = 28; gx <= 30; gx++) makeRamp(grid, gx, 39, 1, 'N');
-  for (let gx = 46; gx <= 48; gx++) makeRamp(grid, gx, 39, 1, 'N');
-  setRect(grid, 28, 34, 30, 38, 'dirt', 2);
-  setRect(grid, 46, 34, 48, 38, 'dirt', 2);
+  for (let gx = 44; gx <= 46; gx++) makeRamp(grid, gx, 39, 1, 'N');
+  setRect(grid, 29, 34, 30, 38, 'dirt', 2, true);
+  setRect(grid, 44, 34, 45, 38, 'dirt', 2, true);
 
   // --- DISTRICT 4: Lookout Cliff, Waterfall & Cave Entrance (North-East, elevation 2 & 3) ---
   setRect(grid, 66, 16, 106, 38, 'grass', 2);
@@ -202,8 +224,8 @@ export function generateIsland(): IslandLayout {
   // Tier 2 scenic overlook + Underground Cave Entrance (elevation 3)
   setRect(grid, 82, 18, 104, 32, 'grass', 3);
   for (let gz = 25; gz <= 27; gz++) makeRamp(grid, 81, gz, 2, 'E');
-  setRect(grid, 82, 25, 97, 27, 'dirt', 3);
-  setRect(grid, 95, 21, 97, 27, 'dirt', 3); // Clear path right up to Cave Entrance
+  setRect(grid, 82, 25, 97, 26, 'dirt', 3, true);
+  setRect(grid, 95, 21, 96, 26, 'dirt', 3, true); // Clear 2-tile path right up to Cave Entrance
 
   // --- DISTRICT 1: Homestead Valley / Farm Plot (Center-West, 30x28 flat farmable grass) ---
   setRect(grid, FARM_PLOT_BOUNDS.x0, FARM_PLOT_BOUNDS.z0, FARM_PLOT_BOUNDS.x1, FARM_PLOT_BOUNDS.z1, 'grass', 1);
@@ -211,9 +233,14 @@ export function generateIsland(): IslandLayout {
   const farmPondRect = { x0: 42, z0: 68, x1: 44, z1: 69 };
   setRect(grid, farmPondRect.x0, farmPondRect.z0, farmPondRect.x1, farmPondRect.z1, 'water', 0);
 
-  // --- DISTRICT 2: Full Cozy Town (Center, wide paved cobblestone/dirt square) ---
-  setRect(grid, 52, 46, 76, 70, 'grass', 1);
-  setRect(grid, 53, 49, 74, 65, 'dirt', 1);
+  // --- DISTRICT 2: Sunlit Town (Aligned cobblestone base inside ZONES.TOWN) ---
+  setRect(grid, ZONES.TOWN.x0, ZONES.TOWN.z0, ZONES.TOWN.x1, ZONES.TOWN.z1, 'grass', 1);
+  // Main Town paved grid so every building & stall sits squarely on cobblestone
+  setRect(grid, 53, 45, 78, 69, 'dirt', 1, true);
+  // Paved Museum forecourt & West Gate Boulevard
+  setRect(grid, 61, 43, 65, 45, 'dirt', 1, true);
+  setRect(grid, 52, 55, 79, 57, 'dirt', 1, true); // 3-tile-wide main E-W Town Avenue
+  setRect(grid, 62, 46, 64, 70, 'dirt', 1, true); // 3-tile-wide main N-S Town Avenue
 
   // --- DISTRICT 6: Wildflower Meadow & Koi Pond (East, elevation 1) ---
   setRect(grid, 89, 46, 112, 86, 'grass', 1);
@@ -252,18 +279,18 @@ export function generateIsland(): IslandLayout {
     }
   }
 
-  // --- CLEAN 3-TILE-WIDE CONNECTING PATHS ---
-  setRect(grid, 25, 54, 33, 58, 'dirt', 1); // Homestead courtyard
-  setRect(grid, 33, 55, 54, 57, 'dirt', 1); // Homestead -> Cozy Town boulevard
-  setRect(grid, 28, 40, 30, 54, 'dirt', 1); // Homestead -> Pine Woods West Ramp
-  setRect(grid, 46, 40, 48, 55, 'dirt', 1); // Plaza/Farm -> Pine Woods East Ramp
-  setRect(grid, 72, 40, 74, 55, 'dirt', 1); // Town -> Lookout Cliff Ramp & Cave
-  setRect(grid, 73, 55, 84, 57, 'dirt', 1); // Town -> North River Bridge
-  setRect(grid, 88, 55, 95, 57, 'dirt', 1); // North River Bridge -> Wildflower Meadow
-  setRect(grid, 62, 63, 64, 92, 'dirt', 1); // Town -> Golden Coast East Beach Ramp & Fishing Pier
-  setRect(grid, 36, 58, 38, 92, 'dirt', 1); // Homestead -> Golden Coast West Beach Ramp
-  setRect(grid, 64, 77, 84, 79, 'dirt', 1); // South Avenue -> South River Bridge
-  setRect(grid, 88, 77, 94, 79, 'dirt', 1); // South River Bridge -> Wildflower Meadow South
+  // --- CLEAN 2-TILE-WIDE COUNTRYSIDE FOOTPATHS (all marked noProp) ---
+  setRect(grid, 25, 54, 33, 57, 'dirt', 1, true); // Homestead courtyard
+  setRect(grid, 33, 55, 51, 56, 'dirt', 1, true); // Homestead -> Sunlit Town Gate (2 tiles wide)
+  setRect(grid, 29, 40, 30, 54, 'dirt', 1, true); // Homestead -> Pine Woods West Ramp
+  setRect(grid, 44, 40, 45, 54, 'dirt', 1, true); // Farm -> Pine Woods East Ramp (clear of [47,46] corner!)
+  setRect(grid, 72, 40, 73, 45, 'dirt', 1, true); // Town -> Lookout Cliff Ramp & Cave
+  setRect(grid, 79, 55, 84, 56, 'dirt', 1, true); // Town -> North River Bridge
+  setRect(grid, 88, 55, 95, 56, 'dirt', 1, true); // North River Bridge -> Wildflower Meadow
+  setRect(grid, 62, 70, 63, 92, 'dirt', 1, true); // Town -> Golden Coast East Beach Ramp & Fishing Pier
+  setRect(grid, 37, 57, 38, 92, 'dirt', 1, true); // Homestead -> Golden Coast West Beach Ramp
+  setRect(grid, 64, 77, 84, 78, 'dirt', 1, true); // South Avenue -> South River Bridge
+  setRect(grid, 88, 77, 94, 78, 'dirt', 1, true); // South River Bridge -> Wildflower Meadow South
 
   // --- LANDMARKS ---
   const tentAnchor: GridCoord = { gx: 26, gz: 52 };
@@ -286,41 +313,79 @@ export function generateIsland(): IslandLayout {
     { gx: 22, gz: 67 }, { gx: 23, gz: 67 }, { gx: 24, gz: 67 },
   ];
 
-  // Cozy Town landmarks
-  const shopAnchor: GridCoord = { gx: 61, gz: 49 };
+  // --- SUNLIT TOWN LANDMARKS (all squarely on paved cobblestone pads) ---
+  // Market Row (North-West plaza pad, clear of main avenues)
+  const shopAnchor: GridCoord = { gx: 54, gz: 49 };
   const shopTiles: GridCoord[] = [
-    { gx: 61, gz: 49 }, { gx: 62, gz: 49 },
-    { gx: 61, gz: 50 }, { gx: 62, gz: 50 },
+    { gx: 54, gz: 49 }, { gx: 55, gz: 49 },
+    { gx: 54, gz: 50 }, { gx: 55, gz: 50 },
   ];
-  const fountainTile: GridCoord = { gx: 63, gz: 54 };
-  const campfireTile: GridCoord = { gx: 59, gz: 60 };
-  const bulletinTile: GridCoord = { gx: 57, gz: 52 };
-  const plazaLogTiles: GridCoord[] = [{ gx: 58, gz: 61 }, { gx: 60, gz: 61 }];
-
-  const blacksmithAnchor: GridCoord = { gx: 69, gz: 58 };
-  const blacksmithTiles: GridCoord[] = [
-    { gx: 69, gz: 58 }, { gx: 70, gz: 58 },
-    { gx: 69, gz: 59 }, { gx: 70, gz: 59 },
-  ];
-  const bramTile: GridCoord = { gx: 71, gz: 60 };
-
-  const cafeAnchor: GridCoord = { gx: 54, gz: 58 };
+  const cafeAnchor: GridCoord = { gx: 58, gz: 49 };
   const cafeTiles: GridCoord[] = [
-    { gx: 54, gz: 58 }, { gx: 55, gz: 58 },
-    { gx: 54, gz: 59 }, { gx: 55, gz: 59 },
+    { gx: 58, gz: 49 }, { gx: 59, gz: 49 },
+    { gx: 58, gz: 50 }, { gx: 59, gz: 50 },
   ];
-  const noraTile: GridCoord = { gx: 56, gz: 60 };
+  const noraTile: GridCoord = { gx: 58, gz: 51 };
+  const cafeTableTiles: GridCoord[] = [{ gx: 57, gz: 52 }, { gx: 59, gz: 52 }];
 
+  // Flora's Flower & Decor Stall (South-West Market pad)
+  const floraAnchor: GridCoord = { gx: 54, gz: 60 };
+  const floraTiles: GridCoord[] = [
+    { gx: 54, gz: 60 }, { gx: 55, gz: 60 },
+    { gx: 54, gz: 61 }, { gx: 55, gz: 61 },
+  ];
+  const floraNpcTile: GridCoord = { gx: 56, gz: 61 };
+
+  // Village School & Cozy Public Library (North-East Education Quarter)
+  const schoolAnchor: GridCoord = { gx: 68, gz: 47 };
+  const schoolTiles: GridCoord[] = [
+    { gx: 68, gz: 47 }, { gx: 69, gz: 47 }, { gx: 70, gz: 47 },
+    { gx: 68, gz: 48 }, { gx: 69, gz: 48 }, { gx: 70, gz: 48 },
+  ];
+  const flagpoleTile: GridCoord = { gx: 67, gz: 49 };
+
+  const libraryAnchor: GridCoord = { gx: 74, gz: 47 };
+  const libraryTiles: GridCoord[] = [
+    { gx: 74, gz: 47 }, { gx: 75, gz: 47 }, { gx: 76, gz: 47 },
+    { gx: 74, gz: 48 }, { gx: 75, gz: 48 }, { gx: 76, gz: 48 },
+  ];
+  const libraryDoorTile: GridCoord = { gx: 75, gz: 49 };
+  const readingBenchTile: GridCoord = { gx: 73, gz: 49 };
+
+  // Town Square Fountain, Benches, Notice Board & Campfire
+  const fountainTile: GridCoord = { gx: 63, gz: 60 };
+  const fountainBenchTiles: GridCoord[] = [{ gx: 60, gz: 60 }, { gx: 66, gz: 60 }];
+  const campfireTile: GridCoord = { gx: 58, gz: 63 };
+  const bulletinTile: GridCoord = { gx: 60, gz: 54 };
+  const plazaLogTiles: GridCoord[] = [{ gx: 57, gz: 64 }, { gx: 59, gz: 64 }];
+
+  const blacksmithAnchor: GridCoord = { gx: 68, gz: 60 };
+  const blacksmithTiles: GridCoord[] = [
+    { gx: 68, gz: 60 }, { gx: 69, gz: 60 },
+    { gx: 68, gz: 61 }, { gx: 69, gz: 61 },
+  ];
+  const bramTile: GridCoord = { gx: 70, gz: 61 };
+
+  // Streetlamps neatly outside avenues and footpaths
   const streetlampTiles: GridCoord[] = [
-    { gx: 54, gz: 52 },
-    { gx: 73, gz: 52 },
-    { gx: 54, gz: 63 },
-    { gx: 73, gz: 63 },
+    { gx: 53, gz: 54 },
+    { gx: 61, gz: 54 },
+    { gx: 65, gz: 54 },
+    { gx: 78, gz: 54 },
+    { gx: 53, gz: 58 },
+    { gx: 61, gz: 58 },
+    { gx: 65, gz: 58 },
+    { gx: 78, gz: 58 },
+    { gx: 61, gz: 68 },
+    { gx: 65, gz: 68 },
   ];
 
+  // 4 Cozy Villager Houses lining the east/south residential lane
   const villagerCottages: IslandLayout['villagerCottages'] = [
-    { id: 'milo', anchor: { gx: 54, gz: 48 }, roofColor: 0x6ea86a },
-    { id: 'luna', anchor: { gx: 70, gz: 48 }, roofColor: 0x5c96c9 },
+    { id: 'milo', anchor: { gx: 74, gz: 59 }, roofColor: 0x6ea86a },
+    { id: 'luna', anchor: { gx: 74, gz: 64 }, roofColor: 0x4b9aa8 },
+    { id: 'hana', anchor: { gx: 68, gz: 66 }, roofColor: 0xd46f55 },
+    { id: 'idris', anchor: { gx: 54, gz: 66 }, roofColor: 0xb8824d },
   ];
 
   // Cave Entrance on NE Lookout Cliff (tier 2, elevation 3)
@@ -331,14 +396,13 @@ export function generateIsland(): IslandLayout {
   ];
   const caveDoorTile: GridCoord = { gx: 96, gz: 21 };
 
-  // Town Museum on north side of Cozy Town
+  // Town Museum on north center paved forecourt
   const museumAnchor: GridCoord = { gx: 62, gz: 44 };
   const museumTiles: GridCoord[] = [
     { gx: 62, gz: 44 }, { gx: 63, gz: 44 }, { gx: 64, gz: 44 },
     { gx: 62, gz: 45 }, { gx: 63, gz: 45 }, { gx: 64, gz: 45 },
   ];
   const museumDoorTile: GridCoord = { gx: 63, gz: 46 };
-  setRect(grid, 62, 46, 64, 49, 'dirt', 1);
 
   // Repairable rowboat at the south tip of the Golden Coast Fishing Pier
   const pierBoatTile: GridCoord = { gx: 63, gz: 111 };
@@ -346,9 +410,9 @@ export function generateIsland(): IslandLayout {
   const overlookBenchTile: GridCoord = { gx: 92, gz: 24 };
 
   const fastTravelSignposts: FastTravelSignpost[] = [
-    { id: 'homestead', label: 'Homestead Valley', tile: { gx: 34, gz: 54 }, spawnTile: { gx: 34, gz: 56 } },
-    { id: 'plaza', label: 'Cozy Town', tile: { gx: 58, gz: 54 }, spawnTile: { gx: 58, gz: 56 } },
-    { id: 'pineWoods', label: 'Pine Woods', tile: { gx: 32, gz: 34 }, spawnTile: { gx: 31, gz: 36 } },
+    { id: 'homestead', label: 'Homestead Valley', tile: { gx: 34, gz: 53 }, spawnTile: { gx: 34, gz: 55 } },
+    { id: 'plaza', label: 'Sunlit Town', tile: { gx: 52, gz: 59 }, spawnTile: { gx: 53, gz: 56 } },
+    { id: 'pineWoods', label: 'Pine Woods', tile: { gx: 32, gz: 34 }, spawnTile: { gx: 30, gz: 36 } },
     { id: 'goldenCoast', label: 'Golden Coast', tile: { gx: 60, gz: 97 }, spawnTile: { gx: 60, gz: 99 } },
   ];
 
@@ -376,7 +440,7 @@ export function generateIsland(): IslandLayout {
 
   const npcHomes: Record<NpcId, GridCoord> = {
     milo: { gx: 43, gz: 59 },
-    pip: { gx: 61, gz: 50 },
+    pip: { gx: 54, gz: 50 },
     luna: { gx: 56, gz: 98 },
   };
 
@@ -389,10 +453,18 @@ export function generateIsland(): IslandLayout {
   tempBlocked.add(`${binTile.gx},${binTile.gz}`);
   for (const s of shopTiles) tempBlocked.add(`${s.gx},${s.gz}`);
   tempBlocked.add(`${fountainTile.gx},${fountainTile.gz}`);
+  for (const fb of fountainBenchTiles) tempBlocked.add(`${fb.gx},${fb.gz}`);
   for (const b of blacksmithTiles) tempBlocked.add(`${b.gx},${b.gz}`);
   tempBlocked.add(`${bramTile.gx},${bramTile.gz}`);
   for (const c of cafeTiles) tempBlocked.add(`${c.gx},${c.gz}`);
   tempBlocked.add(`${noraTile.gx},${noraTile.gz}`);
+  for (const ct of cafeTableTiles) tempBlocked.add(`${ct.gx},${ct.gz}`);
+  for (const fl of floraTiles) tempBlocked.add(`${fl.gx},${fl.gz}`);
+  tempBlocked.add(`${floraNpcTile.gx},${floraNpcTile.gz}`);
+  for (const sc of schoolTiles) tempBlocked.add(`${sc.gx},${sc.gz}`);
+  tempBlocked.add(`${flagpoleTile.gx},${flagpoleTile.gz}`);
+  for (const lb of libraryTiles) tempBlocked.add(`${lb.gx},${lb.gz}`);
+  tempBlocked.add(`${readingBenchTile.gx},${readingBenchTile.gz}`);
   for (const sl of streetlampTiles) tempBlocked.add(`${sl.gx},${sl.gz}`);
   tempBlocked.add(`${campfireTile.gx},${campfireTile.gz}`);
   tempBlocked.add(`${bulletinTile.gx},${bulletinTile.gz}`);
@@ -413,15 +485,16 @@ export function generateIsland(): IslandLayout {
   // 3-tile clear buffer around paths, ramps, bridges, doors, stalls, farm meadow, and town
   const isReservedForTrees = (gx: number, gz: number): boolean => {
     if (isInsideFarmPlot(gx, gz)) return true; // Farm Plot meadow
-    if (gx >= 52 && gx <= 76 && gz >= 46 && gz <= 70) return true; // Cozy Town
+    if (gx >= ZONES.TOWN.x0 && gx <= ZONES.TOWN.x1 && gz >= ZONES.TOWN.z0 && gz <= ZONES.TOWN.z1) return true; // Sunlit Town
     if (gx >= 95 && gx <= 107 && gz >= 59 && gz <= 70) return true; // Koi Pond bank
     if (gx >= 93 && gx <= 100 && gz >= 18 && gz <= 28) return true; // Cave Entrance clearing
-    if (grid[gz]?.[gx]?.type === 'dirt') return true;
+    const curCell = grid[gz]?.[gx];
+    if (!curCell || curCell.type === 'dirt' || curCell.noProp) return true;
     for (let dz = -3; dz <= 3; dz++) {
       for (let dx = -3; dx <= 3; dx++) {
         const nb = grid[gz + dz]?.[gx + dx];
         if (!nb) continue;
-        if (nb.type === 'dirt' || nb.type === 'ramp' || nb.type === 'bridge') return true;
+        if (nb.type === 'dirt' || nb.type === 'ramp' || nb.type === 'bridge' || nb.noProp) return true;
       }
     }
     if (gx >= 82 && gx <= 95 && gz >= 22 && gz <= 29) return true;
@@ -476,15 +549,19 @@ export function generateIsland(): IslandLayout {
     coopFront: { gx: 22, gz: 62 },
     barnFront: { gx: 23, gz: 68 },
     farmPondBank: { gx: 41, gz: 68 },
-    shopStallFront: { gx: 61, gz: 51 },
-    fountainFront: { gx: 63, gz: 55 },
-    blacksmithFront: { gx: 69, gz: 60 },
-    cafeFront: { gx: 54, gz: 60 },
-    campfireFront: { gx: 59, gz: 61 },
-    bulletinFront: { gx: 57, gz: 53 },
+    shopStallFront: { gx: 54, gz: 51 },
+    fountainFront: { gx: 63, gz: 61 },
+    blacksmithFront: { gx: 68, gz: 62 },
+    cafeFront: { gx: 58, gz: 52 },
+    floraFront: { gx: 55, gz: 62 },
+    schoolYard: { gx: 69, gz: 49 },
+    libraryDoor: libraryDoorTile,
+    residentialLane: { gx: 72, gz: 63 },
+    campfireFront: { gx: 58, gz: 64 },
+    bulletinFront: { gx: 60, gz: 55 },
     pineWoodsCenter: { gx: 36, gz: 34 },
     pineWoodsRampW: { gx: 29, gz: 39 },
-    pineWoodsRampE: { gx: 47, gz: 39 },
+    pineWoodsRampE: { gx: 45, gz: 39 },
     lookoutCliffTier1: { gx: 73, gz: 34 },
     lookoutBenchFront: { gx: 92, gz: 25 },
     caveDoor: caveDoorTile,
@@ -520,6 +597,18 @@ export function generateIsland(): IslandLayout {
     cafeAnchor,
     cafeTiles,
     noraTile,
+    cafeTableTiles,
+    floraAnchor,
+    floraTiles,
+    floraNpcTile,
+    schoolAnchor,
+    schoolTiles,
+    flagpoleTile,
+    libraryAnchor,
+    libraryTiles,
+    libraryDoorTile,
+    readingBenchTile,
+    fountainBenchTiles,
     streetlampTiles,
     campfireTile,
     bulletinTile,

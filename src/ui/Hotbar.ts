@@ -270,20 +270,20 @@ export class Hotbar {
     this.seedIconEl.innerHTML = SEED_SVGS[activeSeedType];
     this.seedLabelEl.textContent = seedDef.name;
     this.seedBadgeEl.textContent = seedCount > 0 ? `×${seedCount}` : `${seedDef.seedPrice}g`;
-    this.seedToggleEl.textContent = `${seedDef.name} ⇄`;
+    this.seedToggleEl.textContent = '⇄';
 
     const decorDef = DECOR_DEFS[activeDecorKind];
     const decorCount = inventory.decors[activeDecorKind] ?? 0;
     this.decorIconEl.innerHTML = DECOR_SVGS[activeDecorKind];
     this.decorLabelEl.textContent = SHORT_DECOR_LABEL[activeDecorKind];
     this.decorBadgeEl.textContent = decorCount > 0 ? `×${decorCount}` : `${decorDef.price}g`;
-    this.decorToggleEl.textContent = `${SHORT_DECOR_LABEL[activeDecorKind]} ⇄`;
+    this.decorToggleEl.textContent = '⇄';
 
     const machDef = MACHINE_DEFS[activeMachineKind];
     const machCount = inventory.machines[activeMachineKind] ?? 0;
     this.machineIconEl.textContent = machDef.icon;
     this.machineLabelEl.textContent = machDef.shortName;
     this.machineBadgeEl.textContent = `×${machCount}`;
-    this.machineToggleEl.textContent = `${machDef.shortName} ⇄`;
+    this.machineToggleEl.textContent = '⇄';
   }
 }

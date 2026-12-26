@@ -17,6 +17,7 @@ export interface HudState {
   caveFloor: number | null;
   festivalBanner?: string | null;
   locationLabel?: string;
+  showExitPill?: boolean;
   isIndoors: boolean;
   isDecorMode: boolean;
 }
@@ -58,6 +59,7 @@ export class HUD {
   private readonly caveFloorEl: HTMLElement;
   private readonly festivalBadgeEl: HTMLElement;
   private readonly locationPillEl: HTMLElement;
+  private readonly exitPillBtn: HTMLButtonElement;
   private readonly energyFillEl: HTMLElement;
   private readonly energyWrapEl: HTMLElement;
   private readonly energyBoltEl: HTMLElement;
@@ -78,6 +80,7 @@ export class HUD {
       onToggleMap: () => void;
       onToggleMute: () => void;
       onToggleDecorMode: () => void;
+      onExitInterior: () => void;
       onPause: () => void;
     },
   ) {
@@ -102,7 +105,10 @@ export class HUD {
             <span class="energy-text" id="hud-energy-text">100</span>
           </div>
         </div>
-        <div class="location-pill" id="hud-location-pill" aria-label="Current location">🌾 Homestead Farm</div>
+        <div class="location-pill-row">
+          <div class="location-pill" id="hud-location-pill" aria-label="Current location">🌾 Homestead Farm</div>
+          <button type="button" class="exit-pill-btn" id="hud-exit-btn" style="display:none;" aria-label="Exit to outdoors">🚪 Exit</button>
+        </div>
       </div>
 
       <div class="hud-right-group">
@@ -179,6 +185,7 @@ export class HUD {
     this.caveFloorEl = top.querySelector('#hud-cave-floor')!;
     this.festivalBadgeEl = top.querySelector('#hud-festival-badge')!;
     this.locationPillEl = top.querySelector('#hud-location-pill')!;
+    this.exitPillBtn = top.querySelector('#hud-exit-btn')!;
     this.energyWrapEl = top.querySelector('#hud-energy-wrap')!;
     this.energyBoltEl = top.querySelector('#hud-energy-bolt')!;
     this.energyFillEl = top.querySelector('#hud-energy-fill')!;
@@ -193,6 +200,10 @@ export class HUD {
     this.decorToggleBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       callbacks.onToggleDecorMode();
+    });
+    this.exitPillBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onExitInterior();
     });
     top.querySelector('#quick-bag-btn')!.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -254,6 +265,7 @@ export class HUD {
     if (state.locationLabel) {
       this.locationPillEl.textContent = state.locationLabel;
     }
+    this.exitPillBtn.style.display = state.showExitPill ? 'inline-flex' : 'none';
 
     const epct = Math.max(0, Math.min(100, (state.energy / Math.max(1, state.maxEnergy)) * 100));
     const isLow = epct <= 20;

@@ -23,13 +23,32 @@ export class NpcModel {
     this.sitting = sitting;
   }
 
-  constructor(npcId: NpcId) {
+  constructor(
+    npcId: NpcId | string,
+    customPalette?: {
+      skin: number;
+      hair: number;
+      shirt: number;
+      outfit: number;
+      shoe: number;
+      hatMain: number;
+      hatAccent: number;
+    },
+  ) {
     this.group.name = `NPC_${npcId}`;
     this.group.userData.npcId = npcId;
     groundShadow(this.group,1.06,.91);
     this.group.add(this.bodyPivot);
 
-    const palettes = {
+    const palettes: Record<string, {
+      skin: number;
+      hair: number;
+      shirt: number;
+      outfit: number;
+      shoe: number;
+      hatMain: number;
+      hatAccent: number;
+    }> = {
       milo: {
         skin: 0xf7d2b5,
         hair: 0x5c3c24,
@@ -59,7 +78,7 @@ export class NpcModel {
       },
     };
 
-    const p = palettes[npcId];
+    const p = customPalette ?? palettes[npcId] ?? palettes.milo;
     const skinMat = new THREE.MeshStandardMaterial({ color: p.skin, roughness: 0.72 });
     const hairMat = new THREE.MeshStandardMaterial({ color: p.hair, roughness: 0.85, flatShading: true });
     const shirtMat = new THREE.MeshStandardMaterial({ color: p.shirt, roughness: 0.84, flatShading: true });

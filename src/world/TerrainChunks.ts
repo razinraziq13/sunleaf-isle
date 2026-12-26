@@ -13,6 +13,7 @@ import type { SeasonPalette } from '../systems/SeasonSystem';
 
 import { texture } from './ProceduralTextures';
 import { lagoon } from './Lagoon';
+import { ZONES } from './IslandGenerator';
 
 interface TuftEntry {
   wx: number;
@@ -577,9 +578,19 @@ export class TerrainChunks {
           chunk.sandMesh.setMatrixAt(iSand, this.dummy.matrix);
           chunk.sandMesh.setColorAt(iSand, this.applyTileJitter((gx + gz) % 2 === 0 ? this.sandColorA : this.sandColorB, gx, gz));
           iSand++;
-        } else if (cell.type === 'dirt' && gx >= 53 && gx <= 74 && gz >= 49 && gz <= 65) {
-          const trim = gx===53 || gx===74 || gz===49 || gz===65;
-          chunk.plazaMesh.setColorAt(iPlaza,this.tmpColor.setHex(trim ? 0xd79879 : 0xffffff));
+        } else if (
+          cell.type === 'dirt' &&
+          gx >= ZONES.TOWN.x0 &&
+          gx <= ZONES.TOWN.x1 &&
+          gz >= ZONES.TOWN.z0 &&
+          gz <= ZONES.TOWN.z1
+        ) {
+          const isEdge =
+            this.getCell(gx - 1, gz)?.type === 'grass' ||
+            this.getCell(gx + 1, gz)?.type === 'grass' ||
+            this.getCell(gx, gz - 1)?.type === 'grass' ||
+            this.getCell(gx, gz + 1)?.type === 'grass';
+          chunk.plazaMesh.setColorAt(iPlaza, this.tmpColor.setHex(isEdge ? 0xd79879 : 0xffffff));
           chunk.plazaMesh.setMatrixAt(iPlaza++, this.dummy.matrix);
         } else if (cell.type === 'dirt') {
           chunk.dirtMesh.setMatrixAt(iDirt, this.dummy.matrix);
@@ -626,7 +637,7 @@ export class TerrainChunks {
               chunk.miniFlowerMesh.setColorAt(iMini, this.tmpColor.setHex(flowerPalette[(gx + gz) % flowerPalette.length]));
               iMini++;
             }
-          } else if (cell.type === 'dirt' && h > 0.88 && iPebble < 32) {
+          } else if (cell.type === 'dirt' && !cell.noProp && h > 0.88 && iPebble < 32) {
             const ox = (hash2(gx + 2, gz + 8) - 0.5) * 0.62;
             const oz = (hash2(gx + 6, gz + 14) - 0.5) * 0.62;
             const sc = 0.65 + hash2(gx + 9, gz + 1) * 0.7;

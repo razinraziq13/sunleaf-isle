@@ -213,8 +213,18 @@ export class InteriorRoom {
     return this.bedTiles.has(`${gx},${gz}`);
   }
 
+  public isNearBed(wx: number, wz: number): boolean {
+    const p = this.gridToWorld(1.5, 1.5);
+    return Math.hypot(wx - p.wx, wz - p.wz) <= 1.95;
+  }
+
   public isExitTile(gx: number, gz: number): boolean {
     return this.exitTiles.has(`${gx},${gz}`);
+  }
+
+  public isNearExit(wx: number, wz: number): boolean {
+    const p = this.gridToWorld(4.5, 9.0);
+    return Math.hypot(wx - p.wx, wz - p.wz) <= 1.65;
   }
 
   public getDoorSpawnPos(): { wx: number; wz: number } {

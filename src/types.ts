@@ -26,6 +26,7 @@ export interface TileCell {
   elevation: number;
   rampDir?: RampDir;
   blocked?: boolean;
+  noProp?: boolean;
 }
 
 export type ToolId = 'hoe' | 'water' | 'seeds' | 'hand' | 'decor' | 'rod' | 'pickaxe' | 'machine' | 'net';

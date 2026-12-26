@@ -11,6 +11,7 @@ export class InteriorDecorBar {
     root: HTMLElement,
     callbacks: {
       onSelectFurniture: (id: IndoorFurnitureId) => void;
+      onPlace: () => void;
       onRotate: () => void;
       onPickup: () => void;
       onDone: () => void;
@@ -23,9 +24,10 @@ export class InteriorDecorBar {
     const hints = document.createElement('div');
     hints.className = 'decor-bar-hints';
     hints.innerHTML = `
-      <button type="button" class="decor-action-pill" id="decor-rotate-btn">Rotate [R]</button>
-      <button type="button" class="decor-action-pill" id="decor-pickup-btn">Pick Up [X]</button>
-      <button type="button" class="decor-action-pill primary" id="decor-done-btn">Done [B]</button>
+      <button type="button" class="decor-action-pill primary" id="decor-place-btn">Place</button>
+      <button type="button" class="decor-action-pill" id="decor-rotate-btn">Rotate 90°<span class="key-hint"> [R]</span></button>
+      <button type="button" class="decor-action-pill" id="decor-pickup-btn">Pick Up<span class="key-hint"> [X]</span></button>
+      <button type="button" class="decor-action-pill" id="decor-done-btn">Done<span class="key-hint"> [B]</span></button>
     `;
     this.wrap.appendChild(hints);
 
@@ -55,6 +57,10 @@ export class InteriorDecorBar {
     this.wrap.appendChild(row);
     root.appendChild(this.wrap);
 
+    hints.querySelector('#decor-place-btn')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onPlace();
+    });
     hints.querySelector('#decor-rotate-btn')!.addEventListener('click', (e) => {
       e.stopPropagation();
       callbacks.onRotate();

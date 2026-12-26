@@ -233,7 +233,7 @@ function updateFpsReadout(seconds: number) {
   fpsFrames++;
   if (fpsAccum >= 0.4) {
     const fps = Math.round(fpsFrames / fpsAccum);
-    fpsEl.textContent = `${fps} FPS • ${renderer.info.render.calls} draws`;
+    fpsEl.textContent = `${fps} FPS • ${rendering.getDrawCalls()} draws`;
     fpsAccum = 0;
     fpsFrames = 0;
   }

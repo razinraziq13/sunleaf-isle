@@ -21,8 +21,13 @@ export class PlayerModel {
   private walkPhase = 0;
   private idlePhase = 0;
   private swingTimer = 0;
+  private waveTimer = 0;
   private activeTool: ToolId = 'hoe';
   private sitting = false;
+
+  public triggerWave(): void {
+    this.waveTimer = 1.1;
+  }
 
   public setSitting(sitting: boolean): void {
     this.sitting = sitting;
@@ -367,6 +372,16 @@ export class PlayerModel {
         this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, -0.18, Math.min(1, dt * 12));
       }
       this.headGroup.rotation.z = THREE.MathUtils.lerp(this.headGroup.rotation.z, 0, Math.min(1, dt * 10));
+    }
+
+    // Friendly wave animation (Smart Context button!)
+    if (this.waveTimer > 0) {
+      this.waveTimer = Math.max(0, this.waveTimer - dt);
+      const waveSwing = Math.sin(this.waveTimer * 18) * 0.45;
+      this.rightArm.rotation.z = 2.45 + waveSwing;
+      this.rightArm.rotation.x = -0.35;
+    } else {
+      this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, 0, Math.min(1, dt * 12));
     }
 
     // Tool-swing squash-and-stretch

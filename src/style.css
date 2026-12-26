@@ -451,30 +451,36 @@ body {
 
 .slot-badge {
   position: absolute;
-  top: 3px;
-  right: 5px;
-  font-size: 10px;
+  top: 2px;
+  right: 4px;
+  font-size: 9px;
   font-weight: 800;
   background: var(--honey-soft);
   color: #7c4f1c;
-  padding: 1px 5px;
+  padding: 1px 4px;
   border-radius: 999px;
+  line-height: 1.1;
 }
 
 .decor-toggle-badge {
   position: absolute;
-  bottom: -9px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 10px;
-  font-weight: 800;
+  top: 2px;
+  left: 2px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
   background: var(--timber);
   color: var(--cream);
-  padding: 1px 7px;
+  padding: 2px 4px;
   border-radius: 999px;
   white-space: nowrap;
   cursor: pointer;
-  border: 1.5px solid var(--cream);
+  border: 1px solid var(--cream);
+  z-index: 2;
+}
+
+.hotbar-slot:has(.decor-toggle-badge) .slot-key {
+  display: none;
 }
 
 .decor-toggle-badge:hover {
@@ -1635,6 +1641,56 @@ body.touch-mode .minimap-wrap:not(.expanded) .minimap-toggle {
   box-shadow: 0 2px 6px rgba(48, 30, 14, 0.25);
 }
 
+.location-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.exit-pill-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(145deg, #ffe7c2 0%, #f7be72 100%);
+  border: 2px solid #9c5b22;
+  border-radius: var(--radius-pill);
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  color: #4d280d;
+  box-shadow: 0 3px 10px rgba(74, 49, 30, 0.18);
+  cursor: pointer;
+}
+
+.exit-pill-btn:active {
+  transform: scale(0.95);
+}
+
+body.touch-mode .key-hint {
+  display: none;
+}
+
+.touch-smart-btn {
+  width: 56px;
+  height: 56px;
+  background: rgba(255, 248, 236, 0.94);
+  border-color: #d6b687;
+}
+
+.touch-snack-btn {
+  width: 56px;
+  height: 56px;
+  background: rgba(255, 240, 236, 0.94);
+  border-color: #e09c90;
+}
+
+.touch-snack-btn.dimmed {
+  opacity: 0.52;
+}
+
 .touch-cam-btn {
   width: 56px;
   height: 56px;
@@ -1799,7 +1855,57 @@ body.touch-mode .action-prompt {
     width: 46px;
     height: 46px;
   }
-  .touch-cam-btn {
+  .location-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.exit-pill-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(145deg, #ffe7c2 0%, #f7be72 100%);
+  border: 2px solid #9c5b22;
+  border-radius: var(--radius-pill);
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  color: #4d280d;
+  box-shadow: 0 3px 10px rgba(74, 49, 30, 0.18);
+  cursor: pointer;
+}
+
+.exit-pill-btn:active {
+  transform: scale(0.95);
+}
+
+body.touch-mode .key-hint {
+  display: none;
+}
+
+.touch-smart-btn {
+  width: 56px;
+  height: 56px;
+  background: rgba(255, 248, 236, 0.94);
+  border-color: #d6b687;
+}
+
+.touch-snack-btn {
+  width: 56px;
+  height: 56px;
+  background: rgba(255, 240, 236, 0.94);
+  border-color: #e09c90;
+}
+
+.touch-snack-btn.dimmed {
+  opacity: 0.52;
+}
+
+.touch-cam-btn {
     width: 56px;
     height: 56px;
     font-size: 22px;

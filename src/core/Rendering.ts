@@ -17,6 +17,7 @@ export function createRendering(renderer: THREE.WebGLRenderer) {
   let bloom: SoftBloom;
   let output: OutputPass;
   let bloomEnabled = true;
+  let lastDrawCalls = 0;
 
   function disposeComposer() {
     if (!composer) return;
@@ -27,6 +28,9 @@ export function createRendering(renderer: THREE.WebGLRenderer) {
   }
 
   return {
+    getDrawCalls() {
+      return lastDrawCalls;
+    },
     setBloomEnabled(enabled: boolean) {
       bloomEnabled = enabled;
       if (!enabled) disposeComposer();
@@ -36,9 +40,13 @@ export function createRendering(renderer: THREE.WebGLRenderer) {
       composer?.setSize(innerWidth, innerHeight);
     },
     draw(scene:THREE.Scene, camera:THREE.Camera) {
+      renderer.info.autoReset = false;
+      renderer.info.reset();
       if (!bloomEnabled || !renderer.shadowMap.enabled) {
         disposeComposer();
         renderer.render(scene,camera);
+        lastDrawCalls = renderer.info.render.calls;
+        renderer.info.autoReset = true;
         return;
       }
       if (!composer) {
@@ -53,6 +61,8 @@ export function createRendering(renderer: THREE.WebGLRenderer) {
       scenePass.scene = scene;
       scenePass.camera = camera;
       composer.render();
+      lastDrawCalls = renderer.info.render.calls;
+      renderer.info.autoReset = true;
     },
   };
 }

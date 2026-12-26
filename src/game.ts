@@ -107,8 +107,9 @@ import { BOAT_COIN_COST, BOAT_IRON_COST, BOAT_WOOD_COST, BoatModal } from './ui/
 import { WardrobeModal } from './ui/WardrobeModal';
 import { MailboxModal } from './ui/MailboxModal';
 import { FestivalModal } from './ui/FestivalModal';
+import { LibraryModal } from './ui/LibraryModal';
 import { ZoneBanner } from './ui/ZoneBanner';
-import { TouchControls } from './ui/TouchControls';
+import { TouchControls, type SmartContextMode } from './ui/TouchControls';
 
 export function createGame(
   renderer: THREE.WebGLRenderer, audio: AudioSystem, file: SlotFile, setup: NewFarm | undefined,
@@ -208,6 +209,49 @@ export function createGame(
   scene.add(particles.group);
 
   const npcs = new NpcManager(terrain, props, farming, camera, floatingLayer, layout.npcHomes);
+  npcs.spawnExtraTownsfolk(floatingLayer, [
+    {
+      id: 'hana',
+      label: 'Ms. Hana',
+      homeTile: { gx: 69, gz: 49 },
+      wanderRadius: 3,
+      emotes: ['📖', '✨', '♪'],
+      palette: { skin: 0xfadcc2, hair: 0x4b3528, shirt: 0xfff8ec, outfit: 0xc95f55, shoe: 0x5c3c24, hatMain: 0xf5d6a3, hatAccent: 0xc95f55 },
+    },
+    {
+      id: 'idris',
+      label: 'Mr. Idris',
+      homeTile: { gx: 75, gz: 50 },
+      wanderRadius: 2,
+      emotes: ['📚', '☕', '✨'],
+      palette: { skin: 0xe6b995, hair: 0x3b3532, shirt: 0xf2ebe0, outfit: 0x3f706f, shoe: 0x4a3525, hatMain: 0x4a5568, hatAccent: 0xebd089 },
+    },
+    {
+      id: 'flora',
+      label: 'Flora',
+      homeTile: layout.floraNpcTile,
+      wanderRadius: 0,
+      stationary: true,
+      emotes: ['🌸', '♥', '✨'],
+      palette: { skin: 0xffe0c8, hair: 0xa8643a, shirt: 0xfffbe6, outfit: 0xf2c94c, shoe: 0x7a5132, hatMain: 0xffa8c2, hatAccent: 0xfff6e0 },
+    },
+    {
+      id: 'tobi',
+      label: 'Tobi',
+      homeTile: { gx: 65, gz: 56 },
+      wanderRadius: 5,
+      emotes: ['♪', '✨', '☕'],
+      palette: { skin: 0xf6d3b6, hair: 0x2f2926, shirt: 0xe8f4ff, outfit: 0x5d8fc9, shoe: 0x4d3a2c, hatMain: 0xe06a4f, hatAccent: 0xffffff },
+    },
+    {
+      id: 'mei',
+      label: 'Mei',
+      homeTile: { gx: 60, gz: 56 },
+      wanderRadius: 5,
+      emotes: ['♥', '♪', '🌸'],
+      palette: { skin: 0xffe3ce, hair: 0x443045, shirt: 0xfff0f5, outfit: 0x9b7cc4, shoe: 0x624536, hatMain: 0xffe066, hatAccent: 0xffffff },
+    },
+  ]);
   outdoorGroup.add(npcs.group);
 
   const minimap = new Minimap(uiRoot, () => audio.playUiClick());
@@ -842,6 +886,7 @@ export function createGame(
         },
       },
       { id: 'festival', open: festivalModal.isOpen, close: () => festivalModal.close() },
+      { id: 'library', open: libraryModal.isOpen, close: () => libraryModal.close() },
       { id: 'minimap', open: minimap.isExpandedOverlay, close: () => minimap.toggleOverlay() },
       { id: 'dialogue', open: dialogueModal.isOpen, close: () => { dialogueModal.close(); npcs.stopTalking(); } },
       { id: 'sleep', open: sleepModal.isOpen, close: () => sleepModal.close() },
@@ -989,8 +1034,17 @@ export function createGame(
       interiorDecor.isDecorMode = !interiorDecor.isDecorMode;
       refreshUI();
     },
+    onExitInterior: () => {
+      if (isTransitioning) return;
+      if (sceneMode === 'interior') void exitCottage();
+      else if (sceneMode === 'museum') void exitMuseum();
+      else if (sceneMode === 'cave') void exitCave();
+      else if (sceneMode === 'reef') void returnFromReef();
+    },
     onPause: () => { if (!isAnyModalOpen()) pause(); },
   });
+
+  const libraryModal = new LibraryModal(uiRoot, () => audio.playUiClick());
 
   const backpackModal = new BackpackModal(uiRoot, {
     onSelectSeed: (type) => {
@@ -1321,6 +1375,11 @@ export function createGame(
     onSelectFurniture: (id) => {
       interiorDecor.activeId = id;
       refreshUI();
+    },
+    onPlace: () => {
+      if (sceneMode !== 'interior' || !interiorDecor.isDecorMode) return;
+      const target = controller.getTargetTile();
+      placeIndoorAt(target.gx, target.gz);
     },
     onRotate: () => {
       interiorDecor.rotatePreview();
@@ -1685,11 +1744,11 @@ export function createGame(
     }
     if (sceneMode === 'interior') {
       const t = controller.getTargetTile();
-      if (interiorRoom.isExitTile(t.gx, t.gz)) {
+      if (interiorRoom.isExitTile(t.gx, t.gz) || interiorRoom.isNearExit(controller.position.x, controller.position.z)) {
         void exitCottage();
         return true;
       }
-      if (interiorRoom.isBedTile(t.gx, t.gz)) {
+      if (interiorRoom.isBedTile(t.gx, t.gz) || interiorRoom.isNearBed(controller.position.x, controller.position.z)) {
         const shipping = computeShippingPayout(inventory.shippingBin);
         sleepModal.open(day, shipping.totalItems, shipping.totalCoins, false, false);
         return true;
@@ -1833,6 +1892,16 @@ export function createGame(
       controller.clearKeys();
       audio.playUiClick();
       cafeModal.open(coins, energy);
+      return true;
+    }
+    if (props.isNearFloraStall(controller.position)) {
+      openShop('decor');
+      return true;
+    }
+    if (props.isNearLibrary(controller.position)) {
+      controller.clearKeys();
+      audio.playUiClick();
+      libraryModal.open('history');
       return true;
     }
 
@@ -2051,6 +2120,7 @@ export function createGame(
       caveFloor: sceneMode === 'cave' ? mining.currentFloor : null,
       festivalBanner: sceneMode === 'outdoor' ? festival.getStatusBanner() : null,
       locationLabel: `${zoneSystem.currentZone.icon} ${zoneSystem.currentZone.name}`,
+      showExitPill: sceneMode !== 'outdoor',
       isIndoors: sceneMode === 'interior',
       isDecorMode: interiorDecor.isDecorMode,
     });
@@ -2151,10 +2221,10 @@ export function createGame(
         }
         return { tone: 'invalid', prompt: hasAny ? 'Press [X] / Right-Click to pick up' : 'Decor Mode · [R] Rotate · [B] Done' };
       }
-      if (interiorRoom.isExitTile(t.gx, t.gz)) {
+      if (interiorRoom.isExitTile(t.gx, t.gz) || interiorRoom.isNearExit(controller.position.x, controller.position.z)) {
         return { tone: 'action', prompt: 'Space / E / Click: Step Outside' };
       }
-      if (interiorRoom.isBedTile(t.gx, t.gz)) {
+      if (interiorRoom.isBedTile(t.gx, t.gz) || interiorRoom.isNearBed(controller.position.x, controller.position.z)) {
         return { tone: 'action', prompt: 'Space / E / Click: Sleep in Bed' };
       }
       if (interiorRoom.isMirrorTile(t.gx, t.gz) || interiorRoom.isNearMirror(controller.position.x, controller.position.z)) {
@@ -2251,6 +2321,12 @@ export function createGame(
     }
     if (props.isNearCafe(controller.position)) {
       return { tone: 'action', prompt: "Press E / Space: Nora's Cozy Café" };
+    }
+    if (props.isNearFloraStall(controller.position)) {
+      return { tone: 'action', prompt: "Press E / Space: Flora's Flower & Decor Stall" };
+    }
+    if (props.isNearLibrary(controller.position)) {
+      return { tone: 'action', prompt: 'Press E / Space: Read at Sunlit Library' };
     }
 
     const nearNpc = npcs.getNearestInteractableNpc(controller.position);
@@ -2990,6 +3066,50 @@ export function createGame(
   let stepTimer = 0;
   let lastTimeLabel = dayCycle.displayTime();
   let lastContestSec = -1;
+  function countQuickSnacks(): number {
+    return (
+      getTotalCount(inventory.snacks) +
+      (inventory.curiosities.apple ?? 0) +
+      (inventory.curiosities.orange ?? 0) +
+      (inventory.curiosities.coconut ?? 0)
+    );
+  }
+
+  function eatQuickSnack(): void {
+    if (energy >= MAX_ENERGY) {
+      hud.showToast('Energy is already full!', 1500);
+      return;
+    }
+    const snackKeys = Object.keys(SNACK_DEFS) as (keyof typeof SNACK_DEFS)[];
+    for (const sk of snackKeys) {
+      if ((inventory.snacks[sk] ?? 0) > 0) {
+        inventory.snacks[sk] -= 1;
+        const def = SNACK_DEFS[sk];
+        energy = Math.min(MAX_ENERGY, energy + def.energyRestore);
+        audio.playEat();
+        particles.spawnSparkles(playerModel.group.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0x9ef07a);
+        particles.spawnFloatingText(playerModel.group.position.clone().add(new THREE.Vector3(0, 1.4, 0)), `+${def.energyRestore} ⚡`, '#47913d');
+        refreshUI();
+        persistState();
+        return;
+      }
+    }
+    for (const fruit of ['apple', 'orange', 'coconut'] as const) {
+      if ((inventory.curiosities[fruit] ?? 0) > 0) {
+        inventory.curiosities[fruit] -= 1;
+        const gain = fruit === 'coconut' ? 28 : 20;
+        energy = Math.min(MAX_ENERGY, energy + gain);
+        audio.playEat();
+        particles.spawnSparkles(playerModel.group.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0x9ef07a);
+        particles.spawnFloatingText(playerModel.group.position.clone().add(new THREE.Vector3(0, 1.4, 0)), `+${gain} ⚡`, '#47913d');
+        refreshUI();
+        persistState();
+        return;
+      }
+    }
+    hud.showToast('No snacks or fruit! Visit Nora’s Bakery or shake a fruit tree.', 2400);
+  }
+
   const touchControls = new TouchControls(uiRoot, {
     onMove: (dx, dz, sprinting) => controller.setTouchInput(dx, dz, sprinting),
     onAction: () => {
@@ -3010,10 +3130,30 @@ export function createGame(
       }
       if (!interact(true)) performAction();
     },
-    onRotateCamera: (dir) => {
-      if (paused || isAnyModalOpen()) return;
-      audio.playUiClick();
-      controller.rotateCamera(dir);
+    onSmartContext: (mode: SmartContextMode) => {
+      if (paused || isAnyModalOpen() || isTransitioning) return;
+      audio.unlock();
+      if (mode === 'decor' && sceneMode === 'interior') {
+        audio.playUiClick();
+        interiorDecor.isDecorMode = !interiorDecor.isDecorMode;
+        refreshUI();
+      } else if (mode === 'next') {
+        audio.playUiClick();
+        if (activeTool === 'seeds') cycleSeedType();
+        else if (activeTool === 'machine') cycleMachineKind();
+        else cycleDecorKind();
+        refreshUI();
+      } else {
+        playerModel.triggerWave();
+        audio.playZoneChime();
+        particles.spawnFloatingText(playerModel.group.position.clone().add(new THREE.Vector3(0, 1.55, 0)), '♪', '#d95b80');
+        if (sceneMode === 'outdoor') npcs.triggerWaveBack(controller.position);
+      }
+    },
+    onQuickSnack: () => {
+      if (paused || isAnyModalOpen() || isTransitioning) return;
+      audio.unlock();
+      eatQuickSnack();
     },
   });
   // Reusable scratch objects for zero-GC per-frame updates
@@ -3152,7 +3292,13 @@ export function createGame(
     weatherSystem.update(dt, controller.position, season, !settings.particles || sceneMode !== 'outdoor');
 
     const targetEval = evaluateTarget();
-    const showSelector = !modalPaused && targetEval.tone === 'action' && (sceneMode === 'outdoor' || sceneMode === 'cave' || sceneMode === 'reef');
+    const canShowTileBox =
+      !modalPaused &&
+      activeTool !== 'hand' &&
+      isToolAllowedInZone(activeTool, zoneSystem.currentZone.id) &&
+      targetEval.tone === 'action' &&
+      (sceneMode === 'outdoor' || sceneMode === 'cave' || sceneMode === 'reef');
+    const showSelector = canShowTileBox;
     selector.group.visible = showSelector;
     if (showSelector && sceneMode === 'outdoor') {
       const t = controller.getTargetTile();
@@ -3184,6 +3330,13 @@ export function createGame(
       sceneMode !== 'interior' && fishing.phase !== 'idle',
       !isToolAllowedInZone(activeTool, zoneSystem.currentZone.id),
     );
+    const smartMode: SmartContextMode = sceneMode === 'interior'
+      ? 'decor'
+      : zoneSystem.currentZone.id === 'farm' && (activeTool === 'seeds' || activeTool === 'decor' || activeTool === 'machine')
+        ? 'next'
+        : 'wave';
+    touchControls.updateSmartContext(smartMode);
+    touchControls.updateQuickSnack(countQuickSnacks(), energy >= MAX_ENERGY);
 
     const curTime = dayCycle.displayTime();
     const contestSec = festival.contestActive ? Math.ceil(festival.contestTimeLeft) : -1;

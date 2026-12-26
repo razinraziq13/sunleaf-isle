@@ -50,6 +50,9 @@ export class PropsManager {
   public readonly shopCenterWorld = new THREE.Vector3();
   public readonly blacksmithCenterWorld = new THREE.Vector3();
   public readonly cafeCenterWorld = new THREE.Vector3();
+  public readonly floraCenterWorld = new THREE.Vector3();
+  public readonly libraryDoorWorld = new THREE.Vector3();
+  public readonly townBenchTiles: GridCoord[] = [];
   public readonly caveDoorWorld = new THREE.Vector3();
   public readonly museumDoorWorld = new THREE.Vector3();
   public readonly pierBoatWorld = new THREE.Vector3();
@@ -261,6 +264,37 @@ export class PropsManager {
       this.buildTownStreetlamp(sl);
     }
 
+    // Flora's Flower & Decor Stall (Market Row #3)
+    for (const fl of layout.floraTiles) {
+      const cell = terrain.getCell(fl.gx, fl.gz);
+      if (cell) cell.blocked = true;
+    }
+    this.buildFloraStall(layout.floraAnchor);
+
+    // 2 Cozy Café Tables in front of Nora's Bakery
+    this.buildCafeTables(layout.cafeTableTiles);
+
+    // Village School & Flagpole
+    for (const sc of layout.schoolTiles) {
+      const cell = terrain.getCell(sc.gx, sc.gz);
+      if (cell) cell.blocked = true;
+    }
+    this.buildVillageSchool(layout.schoolAnchor, layout.flagpoleTile);
+
+    // Cozy Public Library & Outdoor Reading Bench
+    for (const lb of layout.libraryTiles) {
+      const cell = terrain.getCell(lb.gx, lb.gz);
+      if (cell) cell.blocked = true;
+    }
+    this.buildPublicLibrary(layout.libraryAnchor, layout.libraryDoorTile);
+    this.buildTownBench(layout.readingBenchTile, 0);
+    for (const fb of layout.fountainBenchTiles) {
+      this.buildTownBench(fb, fb.gx < layout.fountainTile.gx ? Math.PI / 2 : -Math.PI / 2);
+    }
+
+    // Instanced Town Flower Planters & Overhead String Lights
+    this.buildTownAtmosphere();
+
     // NE Lookout Cliff Cave Entrance
     for (const ce of layout.caveEntranceTiles) {
       this.caveEntranceTileSet.add(`${ce.gx},${ce.gz}`);
@@ -376,6 +410,22 @@ export class PropsManager {
     const dx = pos.x - this.cafeCenterWorld.x;
     const dz = pos.z - this.cafeCenterWorld.z;
     return dx * dx + dz * dz <= 3.1 * 3.1;
+  }
+
+  public isNearFloraStall(pos: THREE.Vector3): boolean {
+    const dx = pos.x - this.floraCenterWorld.x;
+    const dz = pos.z - this.floraCenterWorld.z;
+    return dx * dx + dz * dz <= 3.1 * 3.1;
+  }
+
+  public isNearLibrary(pos: THREE.Vector3): boolean {
+    const dx = pos.x - this.libraryDoorWorld.x;
+    const dz = pos.z - this.libraryDoorWorld.z;
+    return dx * dx + dz * dz <= 2.4 * 2.4;
+  }
+
+  public getTownBenchTiles(): GridCoord[] {
+    return this.townBenchTiles;
   }
 
   public isNearCaveEntrance(pos: THREE.Vector3): boolean {
@@ -802,11 +852,13 @@ export class PropsManager {
     const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x4f9450, roughness: 0.9, flatShading: true });
     const archMat = new THREE.MeshStandardMaterial({ map: texture('planks'), color: 0x8f5b38, roughness: 0.85, flatShading: true });
 
-    // Corner wooden posts with warm cap trim
+    // Corner wooden posts with warm cap trim (never placed on a path/noProp tile!)
     const corners: [number, number][] = [
       [x0, z0], [x1, z0], [x0, z1], [x1, z1],
     ];
     for (const [gx, gz] of corners) {
+      const cell = this.terrain.getCell(gx, gz);
+      if (!cell || cell.type === 'water' || cell.type === 'dirt' || cell.type === 'ramp' || cell.type === 'bridge' || cell.noProp) continue;
       const { wx, wz } = this.terrain.gridToWorld(gx, gz);
       const y = this.terrain.getSurfaceY(gx, gz);
       const g = new THREE.Group();
@@ -830,7 +882,7 @@ export class PropsManager {
     const dummy = new THREE.Object3D();
     const addHedge = (gx: number, gz: number, alongX: boolean): void => {
       const cell = this.terrain.getCell(gx, gz);
-      if (!cell || cell.type === 'water' || cell.type === 'dirt') return;
+      if (!cell || cell.type === 'water' || cell.type === 'dirt' || cell.type === 'ramp' || cell.type === 'bridge' || cell.noProp) return;
       const { wx, wz } = this.terrain.gridToWorld(gx, gz);
       const y = this.terrain.getSurfaceY(gx, gz);
       const ox = alongX ? 0 : (gx === x0 ? -0.36 : 0.36);
@@ -849,15 +901,15 @@ export class PropsManager {
     };
 
     for (let gx = x0 + 1; gx <= x1 - 1; gx++) {
-      if (gx >= 27 && gx <= 31) continue; // North road gap (west ramp)
-      if (gx >= 45 && gx <= 48) continue; // North road gap (east ramp)
+      if (gx >= 28 && gx <= 31) continue; // North road gap (west ramp)
+      if (gx >= 43 && gx <= 46) continue; // North road gap (east ramp)
       addHedge(gx, z0, true);
-      if (gx >= 35 && gx <= 39) continue; // South road gap (beach ramp)
+      if (gx >= 36 && gx <= 39) continue; // South road gap (beach ramp)
       addHedge(gx, z1, true);
     }
     for (let gz = z0 + 1; gz <= z1 - 1; gz++) {
       addHedge(x0, gz, false);
-      if (gz >= 54 && gz <= 58) continue; // East entrance arch gap toward Town
+      if (gz >= 54 && gz <= 57) continue; // East entrance arch gap toward Town
       addHedge(x1, gz, false);
     }
 
@@ -924,13 +976,15 @@ export class PropsManager {
       this.group.add(pg);
     }
 
-    // Wooden Directional Trail Signs (off-road beside Woods, Beach & Meadow entrances)
+    // Wooden Directional Trail Signs (strictly 1 tile outside path edges!)
     const trailSigns: { gx: number; gz: number; rotY: number }[] = [
-      { gx: 27, gz: 40, rotY: 0 },            // Whispering Pine Woods entrance
-      { gx: 61, gz: 92, rotY: 0 },            // Golden Coast beach ramp
-      { gx: 84, gz: 54, rotY: Math.PI / 2 },  // Wildflower Meadow bridge
+      { gx: 27, gz: 41, rotY: 0 },            // Whispering Pine Woods entrance
+      { gx: 60, gz: 91, rotY: 0 },            // Golden Coast beach ramp
+      { gx: 83, gz: 53, rotY: Math.PI / 2 },  // Wildflower Meadow bridge
     ];
     for (const ts of trailSigns) {
+      const cell = this.terrain.getCell(ts.gx, ts.gz);
+      if (!cell || cell.noProp || cell.type === 'dirt') continue;
       const tw = this.terrain.gridToWorld(ts.gx, ts.gz);
       const ty = this.terrain.getSurfaceY(ts.gx, ts.gz);
       const sg = new THREE.Group();
@@ -948,6 +1002,338 @@ export class PropsManager {
       sg.add(sPost, sArrow, sTip);
       this.group.add(sg);
     }
+  }
+
+  private buildFloraStall(anchor: GridCoord): void {
+    const w0 = this.terrain.gridToWorld(anchor.gx, anchor.gz);
+    const w1 = this.terrain.gridToWorld(anchor.gx + 1, anchor.gz + 1);
+    const cx = (w0.wx + w1.wx) / 2;
+    const cz = (w0.wz + w1.wz) / 2;
+    const y = this.terrain.getSurfaceY(anchor.gx, anchor.gz);
+    this.floraCenterWorld.set(cx, y, cz);
+
+    const g = new THREE.Group();
+    g.position.set(cx, y, cz);
+    const woodMat = new THREE.MeshStandardMaterial({ map: texture('planks'), color: 0xb68452, roughness: 0.88, flatShading: true });
+    const postMat = new THREE.MeshStandardMaterial({ map: texture('planks'), color: 0x7c5030, roughness: 0.9, flatShading: true });
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.72, 1.1), woodMat);
+    counter.position.set(0, 0.36, 0.15);
+    counter.castShadow = true;
+    counter.receiveShadow = true;
+    g.add(counter);
+
+    for (const sx of [-0.86, 0.86]) {
+      for (const sz of [-0.45, 0.62]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.85, 0.11), postMat);
+        post.position.set(sx, 0.925, sz);
+        post.castShadow = true;
+        g.add(post);
+      }
+    }
+    // Sunny yellow & white striped awning
+    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xf7cf52, roughness: 0.8, flatShading: true });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xfffdf2, roughness: 0.82, flatShading: true });
+    for (let i = 0; i < 6; i++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.1, 1.48), i % 2 === 0 ? yellowMat : whiteMat);
+      stripe.position.set(-0.875 + i * 0.35, 1.9, 0.1);
+      stripe.rotation.x = 0.24;
+      stripe.castShadow = true;
+      g.add(stripe);
+    }
+    // Potted blooms on counter
+    const potMat = new THREE.MeshStandardMaterial({ color: 0xc26e48, roughness: 0.85, flatShading: true });
+    const bloomColors = [0xff88a8, 0xc39bf0, 0xffd15c, 0x7cd1a8];
+    for (let i = 0; i < 4; i++) {
+      const px = -0.66 + i * 0.44;
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.18, 6), potMat);
+      pot.position.set(px, 0.81, 0.32);
+      const flower = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.14, 0),
+        new THREE.MeshStandardMaterial({ color: bloomColors[i], roughness: 0.72, flatShading: true }),
+      );
+      flower.position.set(px, 0.98, 0.32);
+      g.add(pot, flower);
+    }
+    this.group.add(g);
+  }
+
+  private buildCafeTables(tiles: GridCoord[]): void {
+    const woodMat = new THREE.MeshStandardMaterial({ map: texture('planks'), color: 0xc49562, roughness: 0.85, flatShading: true });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x6b472d, roughness: 0.9 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: 0xffd6de, roughness: 0.82 });
+    const cupMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.4 });
+    for (const tile of tiles) {
+      const cell = this.terrain.getCell(tile.gx, tile.gz);
+      if (cell) cell.blocked = true;
+      const { wx, wz } = this.terrain.gridToWorld(tile.gx, tile.gz);
+      const y = this.terrain.getSurfaceY(tile.gx, tile.gz);
+      const g = new THREE.Group();
+      g.position.set(wx, y, wz);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.56, 6), legMat);
+      leg.position.y = 0.28;
+      leg.castShadow = true;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.07, 8), woodMat);
+      top.position.y = 0.58;
+      top.castShadow = true;
+      top.receiveShadow = true;
+      const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.02, 8), clothMat);
+      cloth.position.y = 0.625;
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.1, 6), cupMat);
+      cup.position.set(0.12, 0.68, 0.04);
+      g.add(leg, top, cloth, cup);
+      this.group.add(g);
+    }
+  }
+
+  private buildVillageSchool(anchor: GridCoord, flagpoleTile: GridCoord): void {
+    const w0 = this.terrain.gridToWorld(anchor.gx, anchor.gz);
+    const w1 = this.terrain.gridToWorld(anchor.gx + 2, anchor.gz + 1);
+    const cx = (w0.wx + w1.wx) / 2;
+    const cz = (w0.wz + w1.wz) / 2;
+    const y = this.terrain.getSurfaceY(anchor.gx, anchor.gz);
+
+    const g = new THREE.Group();
+    g.position.set(cx, y, cz);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xfff3dc, roughness: 0.85, flatShading: true });
+    const brickMat = new THREE.MeshStandardMaterial({ color: 0xb95f4a, roughness: 0.9, flatShading: true });
+    const roofMat = new THREE.MeshStandardMaterial({ map: texture('shingles'), color: 0xc94e43, roughness: 0.78, flatShading: true });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x6b452d, roughness: 0.88 });
+    const bellMat = new THREE.MeshStandardMaterial({ color: 0xf4c95d, metalness: 0.5, roughness: 0.35 });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.24, 1.98), brickMat);
+    base.position.y = 0.12;
+    base.receiveShadow = true;
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(2.88, 1.48, 1.8), wallMat);
+    walls.position.y = 0.98;
+    walls.castShadow = true;
+    walls.receiveShadow = true;
+
+    const roofShape = new THREE.Shape();
+    roofShape.moveTo(-1.12, 0);
+    roofShape.lineTo(1.12, 0);
+    roofShape.lineTo(0, 0.95);
+    roofShape.closePath();
+    const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 3.16, bevelEnabled: false });
+    roofGeo.rotateY(Math.PI / 2);
+    roofGeo.translate(-1.58, 0, 0);
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.position.y = 1.72;
+    roof.castShadow = true;
+
+    // Mini bell tower + clock face
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.72, 0.66), wallMat);
+    tower.position.set(0, 2.75, 0);
+    tower.castShadow = true;
+    const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.52, 4), roofMat);
+    towerRoof.rotation.y = Math.PI / 4;
+    towerRoof.position.set(0, 3.36, 0);
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.18, 8), bellMat);
+    bell.position.set(0, 2.66, 0.32);
+
+    const clockRim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 12), trimMat);
+    clockRim.rotation.x = Math.PI / 2;
+    clockRim.position.set(0, 1.48, 0.92);
+    const clockFace = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.19, 0.09, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe4a0, emissiveIntensity: 0.25 }),
+    );
+    clockFace.rotation.x = Math.PI / 2;
+    clockFace.position.set(0, 1.48, 0.93);
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.86, 0.08), trimMat);
+    door.position.set(0, 0.56, 0.9);
+    g.add(base, walls, roof, tower, towerRoof, bell, clockRim, clockFace, door);
+
+    for (const sx of [-0.95, 0.95]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.08), this.glass);
+      win.position.set(sx, 1.0, 0.9);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.06), trimMat);
+      frame.position.set(sx, 1.0, 0.89);
+      g.add(frame, win);
+    }
+    this.group.add(g);
+
+    // Wooden flagpole beside the schoolyard
+    const fCell = this.terrain.getCell(flagpoleTile.gx, flagpoleTile.gz);
+    if (fCell) fCell.blocked = true;
+    const fw = this.terrain.gridToWorld(flagpoleTile.gx, flagpoleTile.gz);
+    const fy = this.terrain.getSurfaceY(flagpoleTile.gx, flagpoleTile.gz);
+    const poleGroup = new THREE.Group();
+    poleGroup.position.set(fw.wx, fy, fw.wz);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 2.55, 6), trimMat);
+    pole.position.y = 1.275;
+    pole.castShadow = true;
+    const flag = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 0.34, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0xf4b942, roughness: 0.72 }),
+    );
+    flag.position.set(0.31, 2.26, 0);
+    poleGroup.add(pole, flag);
+    this.group.add(poleGroup);
+  }
+
+  private buildPublicLibrary(anchor: GridCoord, doorTile: GridCoord): void {
+    const w0 = this.terrain.gridToWorld(anchor.gx, anchor.gz);
+    const w1 = this.terrain.gridToWorld(anchor.gx + 2, anchor.gz + 1);
+    const cx = (w0.wx + w1.wx) / 2;
+    const cz = (w0.wz + w1.wz) / 2;
+    const y = this.terrain.getSurfaceY(anchor.gx, anchor.gz);
+    const dw = this.terrain.gridToWorld(doorTile.gx, doorTile.gz);
+    this.libraryDoorWorld.set(dw.wx, y, dw.wz);
+
+    const g = new THREE.Group();
+    g.position.set(cx, y, cz);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xb7aa98, roughness: 0.9, flatShading: true });
+    const timberMat = new THREE.MeshStandardMaterial({ map: texture('planks'), color: 0x6f4b32, roughness: 0.88, flatShading: true });
+    const roofMat = new THREE.MeshStandardMaterial({ map: texture('shingles'), color: 0x3b6e6d, roughness: 0.8, flatShading: true });
+    const bookMat = new THREE.MeshStandardMaterial({ color: 0xfff3d4, emissive: 0xffd27a, emissiveIntensity: 0.25 });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.22, 1.96), stoneMat);
+    base.position.y = 0.11;
+    base.receiveShadow = true;
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(2.86, 1.56, 1.78), stoneMat);
+    walls.position.y = 1.0;
+    walls.castShadow = true;
+    walls.receiveShadow = true;
+
+    const roofShape = new THREE.Shape();
+    roofShape.moveTo(-1.12, 0);
+    roofShape.lineTo(1.12, 0);
+    roofShape.lineTo(0, 0.88);
+    roofShape.closePath();
+    const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 3.16, bevelEnabled: false });
+    roofGeo.rotateY(Math.PI / 2);
+    roofGeo.translate(-1.58, 0, 0);
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.position.y = 1.76;
+    roof.castShadow = true;
+
+    // Arched glowing windows + timber door + hanging book signboard
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.92, 0.09), timberMat);
+    door.position.set(0, 0.58, 0.9);
+    const signArm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.45), timberMat);
+    signArm.position.set(0.42, 1.48, 1.05);
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.08), bookMat);
+    signBoard.position.set(0.42, 1.24, 1.22);
+    g.add(base, walls, roof, door, signArm, signBoard);
+
+    for (const sx of [-0.92, 0.92]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.68, 0.08), this.glass);
+      win.position.set(sx, 1.02, 0.9);
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 10, 1, false, 0, Math.PI), this.glass);
+      arch.rotation.z = Math.PI / 2;
+      arch.rotation.y = Math.PI / 2;
+      arch.position.set(sx, 1.36, 0.9);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.22), timberMat);
+      box.position.set(sx, 0.62, 0.98);
+      const bloom = new THREE.Mesh(
+        new THREE.BoxGeometry(0.52, 0.14, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0xff8ea6, roughness: 0.78 }),
+      );
+      bloom.position.set(sx, 0.74, 0.98);
+      g.add(win, arch, box, bloom);
+    }
+    this.group.add(g);
+  }
+
+  private buildTownBench(tile: GridCoord, rotY: number): void {
+    const cell = this.terrain.getCell(tile.gx, tile.gz);
+    if (cell) cell.blocked = true;
+    this.townBenchTiles.push(tile);
+    const { wx, wz } = this.terrain.gridToWorld(tile.gx, tile.gz);
+    const y = this.terrain.getSurfaceY(tile.gx, tile.gz);
+    const g = new THREE.Group();
+    g.position.set(wx, y, wz);
+    g.rotation.y = rotY;
+    const wood = new THREE.MeshStandardMaterial({ map: texture('planks'), color: 0xb8814c, roughness: 0.85, flatShading: true });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x5c4030, roughness: 0.9 });
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.09, 0.36), wood);
+    seat.position.y = 0.32;
+    seat.castShadow = true;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.28, 0.08), wood);
+    back.position.set(0, 0.52, -0.14);
+    back.castShadow = true;
+    for (const sx of [-0.34, 0.34]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.32), legMat);
+      leg.position.set(sx, 0.16, 0);
+      g.add(leg);
+    }
+    g.add(seat, back);
+    this.group.add(g);
+  }
+
+  private buildTownAtmosphere(): void {
+    // Instanced Flower Planters around Sunlit Town corners (keeps 60 FPS on Android!)
+    const planterCoords: [number, number][] = [
+      [56, 53], [61, 51], [65, 51], [66, 54], [77, 54],
+      [56, 59], [66, 58], [72, 54], [77, 68], [56, 68],
+    ];
+    const potGeo = new THREE.BoxGeometry(0.56, 0.34, 0.56);
+    const potMat = new THREE.MeshStandardMaterial({ color: 0xb86e4b, roughness: 0.86, flatShading: true });
+    const pots = new THREE.InstancedMesh(potGeo, potMat, planterCoords.length);
+    pots.castShadow = true;
+    pots.receiveShadow = true;
+
+    const bloomGeo = new THREE.DodecahedronGeometry(0.18, 0);
+    const bloomMat = new THREE.MeshStandardMaterial({ roughness: 0.72, flatShading: true });
+    const blooms = new THREE.InstancedMesh(bloomGeo, bloomMat, planterCoords.length * 3);
+    const dummy = new THREE.Object3D();
+    const palette = [0xff8ea6, 0xffe066, 0xc3b1f0, 0xffb37a, 0x8ae0c0];
+    let bIdx = 0;
+    planterCoords.forEach(([gx, gz], idx) => {
+      const cell = this.terrain.getCell(gx, gz);
+      if (cell) cell.blocked = true;
+      const w = this.terrain.gridToWorld(gx, gz);
+      const y = this.terrain.getSurfaceY(gx, gz);
+      dummy.position.set(w.wx, y + 0.17, w.wz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      pots.setMatrixAt(idx, dummy.matrix);
+      for (let j = -1; j <= 1; j++) {
+        dummy.position.set(w.wx + j * 0.15, y + 0.42, w.wz + (j === 0 ? 0.08 : -0.06));
+        dummy.scale.set(0.95, 0.85, 0.95);
+        dummy.updateMatrix();
+        blooms.setMatrixAt(bIdx, dummy.matrix);
+        blooms.setColorAt(bIdx, new THREE.Color(palette[(idx + j + 5) % palette.length]));
+        bIdx++;
+      }
+    });
+    pots.instanceMatrix.needsUpdate = true;
+    blooms.instanceMatrix.needsUpdate = true;
+    if (blooms.instanceColor) blooms.instanceColor.needsUpdate = true;
+    this.group.add(pots, blooms);
+
+    // Warm overhead String Lights spanning across the Town main avenue (high y=2.55, zero blocking!)
+    const bulbGeo = new THREE.SphereGeometry(0.065, 6, 5);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe89e });
+    const stringXs = [53, 61, 65, 78];
+    const stringBulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, stringXs.length * 6);
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x4d3a2c });
+    let sIdx = 0;
+    for (const gx of stringXs) {
+      const wN = this.terrain.gridToWorld(gx, 54);
+      const wS = this.terrain.gridToWorld(gx, 58);
+      const y = this.terrain.getSurfaceY(gx, 54) + 2.55;
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6;
+        const z = THREE.MathUtils.lerp(wN.wz, wS.wz, t);
+        const sag = Math.sin(t * Math.PI) * 0.35;
+        pts.push(new THREE.Vector3(wN.wx, y - sag, z));
+        if (i < 6 && i > 0) {
+          dummy.position.set(wN.wx, y - sag - 0.06, z);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          stringBulbs.setMatrixAt(sIdx++, dummy.matrix);
+        }
+      }
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat);
+      this.group.add(line);
+    }
+    stringBulbs.count = sIdx;
+    stringBulbs.instanceMatrix.needsUpdate = true;
+    this.group.add(stringBulbs);
   }
 
   private buildStoneFountain(tile: GridCoord): void {

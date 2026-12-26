@@ -25,15 +25,100 @@ interface NpcEntity {
   activeEmoteTimer: number;
 }
 
+interface ExtraTownsfolk {
+  id: string;
+  label: string;
+  model: NpcModel;
+  homeTile: GridCoord;
+  pos: THREE.Vector3;
+  facing: number;
+  state: 'idle' | 'walk';
+  stateTimer: number;
+  walkTarget: THREE.Vector3 | null;
+  wanderRadius: number;
+  stationary: boolean;
+  bubbleEl: HTMLElement;
+  emotes: string[];
+  emoteTimer: number;
+  activeEmote: string | null;
+  activeEmoteTimer: number;
+  waveTimer: number;
+}
+
 export class NpcManager {
   public readonly group = new THREE.Group();
   private readonly npcs: NpcEntity[] = [];
+  private readonly townsfolk: ExtraTownsfolk[] = [];
   private readonly terrain: TerrainGrid;
   private readonly props: PropsManager;
   private readonly farming: FarmingSystem;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly projVec = new THREE.Vector3();
   private talkingId: NpcId | null = null;
+  private waveTimers: Record<NpcId, number> = { milo: 0, pip: 0, luna: 0 };
+
+  public triggerWaveBack(playerPos: THREE.Vector3): void {
+    for (const n of this.npcs) {
+      if (Math.hypot(playerPos.x - n.pos.x, playerPos.z - n.pos.z) <= 8.5) {
+        this.waveTimers[n.id] = 1.6;
+        n.activeEmote = '♥';
+        n.activeEmoteTimer = 1.8;
+      }
+    }
+    for (const tf of this.townsfolk) {
+      if (Math.hypot(playerPos.x - tf.pos.x, playerPos.z - tf.pos.z) <= 8.5) {
+        tf.waveTimer = 1.6;
+        tf.activeEmote = tf.emotes[0];
+        tf.activeEmoteTimer = 1.8;
+      }
+    }
+  }
+
+  public spawnExtraTownsfolk(
+    floatingLayer: HTMLElement,
+    defs: Array<{
+      id: string;
+      label: string;
+      homeTile: GridCoord;
+      wanderRadius: number;
+      stationary?: boolean;
+      emotes: string[];
+      palette: {
+        skin: number; hair: number; shirt: number; outfit: number; shoe: number; hatMain: number; hatAccent: number;
+      };
+    }>,
+  ): void {
+    for (const d of defs) {
+      const model = new NpcModel(d.id, d.palette);
+      const safe = this.terrain.findNearestWalkableTile(d.homeTile.gx, d.homeTile.gz);
+      const w = this.terrain.gridToWorld(safe.gx, safe.gz);
+      const pos = new THREE.Vector3(w.wx, this.terrain.getHeightAtWorld(w.wx, w.wz), w.wz);
+      model.group.position.copy(pos);
+      this.group.add(model.group);
+      const bubbleEl = document.createElement('div');
+      bubbleEl.className = 'npc-bubble';
+      floatingLayer.appendChild(bubbleEl);
+      this.townsfolk.push({
+        id: d.id,
+        label: d.label,
+        model,
+        homeTile: safe,
+        pos,
+        facing: 0,
+        state: 'idle',
+        stateTimer: 1.5 + Math.random() * 2.5,
+        walkTarget: null,
+        wanderRadius: d.wanderRadius,
+        stationary: d.stationary ?? false,
+        bubbleEl,
+        emotes: d.emotes,
+        emoteTimer: 3 + Math.random() * 5,
+        activeEmote: null,
+        activeEmoteTimer: 0,
+        waveTimer: 0,
+      });
+    }
+  }
 
   constructor(
     terrain: TerrainGrid,
@@ -121,6 +206,9 @@ export class NpcManager {
   public hideAllBubbles(): void {
     for (const n of this.npcs) {
       n.bubbleEl.classList.remove('visible');
+    }
+    for (const tf of this.townsfolk) {
+      tf.bubbleEl.classList.remove('visible');
     }
   }
 
@@ -288,10 +376,13 @@ export class NpcManager {
       n.model.group.position.copy(n.pos);
       n.model.group.rotation.y = n.facing;
 
-      // Expressive waving when player walks nearby & occasional sitting near placed Park Bench
+      // Expressive waving when player walks nearby (or waves back!) & occasional sitting near placed Park Bench
       const range = n.id === 'pip' ? 3.2 : 2.7;
       const distToPlayer = Math.hypot(playerPos.x - n.pos.x, playerPos.z - n.pos.z);
-      n.model.setWaving(!isMoving && n.state !== 'talk' && distToPlayer > 1.2 && distToPlayer < 4.4);
+      if (this.waveTimers[n.id] > 0) this.waveTimers[n.id] -= dt;
+      n.model.setWaving(
+        this.waveTimers[n.id] > 0 || (!isMoving && n.state !== 'talk' && distToPlayer > 1.2 && distToPlayer < 4.4),
+      );
 
       let nearBench = false;
       if (!isMoving && !n.stationary && n.state === 'idle') {
@@ -346,6 +437,98 @@ export class NpcManager {
         n.bubbleEl.classList.add('visible');
       } else {
         n.bubbleEl.classList.remove('visible');
+      }
+    }
+
+    // Update bustling Sunlit Town residents (Ms. Hana, Mr. Idris, Flora, Tobi, Mei)
+    const benches = this.props.getTownBenchTiles();
+    for (const tf of this.townsfolk) {
+      let moving = false;
+      if (tf.waveTimer > 0) tf.waveTimer -= dt;
+      const distP = Math.hypot(playerPos.x - tf.pos.x, playerPos.z - tf.pos.z);
+
+      if (!tf.stationary) {
+        if (tf.state === 'idle') {
+          tf.stateTimer -= dt;
+          if (tf.stateTimer <= 0) {
+            let found: THREE.Vector3 | null = null;
+            for (let attempt = 0; attempt < 10; attempt++) {
+              const gx = tf.homeTile.gx + Math.floor(Math.random() * (tf.wanderRadius * 2 + 1)) - tf.wanderRadius;
+              const gz = tf.homeTile.gz + Math.floor(Math.random() * (tf.wanderRadius * 2 + 1)) - tf.wanderRadius;
+              const cell = this.terrain.getCell(gx, gz);
+              if (!cell || cell.blocked || cell.type !== 'dirt') continue;
+              const w = this.terrain.gridToWorld(gx, gz);
+              if (Math.hypot(w.wx - tf.pos.x, w.wz - tf.pos.z) < 0.8) continue;
+              found = new THREE.Vector3(w.wx, this.terrain.getHeightAtWorld(w.wx, w.wz), w.wz);
+              break;
+            }
+            if (found) {
+              tf.walkTarget = found;
+              tf.state = 'walk';
+            } else {
+              tf.stateTimer = 2.0 + Math.random() * 1.5;
+            }
+          }
+        } else if (tf.state === 'walk' && tf.walkTarget) {
+          const dx = tf.walkTarget.x - tf.pos.x;
+          const dz = tf.walkTarget.z - tf.pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.16) {
+            tf.state = 'idle';
+            tf.walkTarget = null;
+            tf.stateTimer = 2.4 + Math.random() * 2.5;
+          } else {
+            const step = 1.45 * dt;
+            const nx = tf.pos.x + (dx / dist) * Math.min(step, dist);
+            const nz = tf.pos.z + (dz / dist) * Math.min(step, dist);
+            const fg = this.terrain.worldToGrid(tf.pos.x, tf.pos.z);
+            const tg = this.terrain.worldToGrid(nx, nz);
+            if (this.terrain.canStep(fg.gx, fg.gz, tg.gx, tg.gz)) {
+              tf.pos.x = nx;
+              tf.pos.z = nz;
+              tf.pos.y = this.terrain.getHeightAtWorld(nx, nz);
+              tf.facing = this.lerpAngle(tf.facing, Math.atan2(dx, dz), Math.min(1, dt * 8));
+              moving = true;
+            } else {
+              tf.state = 'idle';
+              tf.walkTarget = null;
+              tf.stateTimer = 1.8;
+            }
+          }
+        }
+      } else if (distP < 3.6) {
+        tf.facing = this.lerpAngle(tf.facing, Math.atan2(playerPos.x - tf.pos.x, playerPos.z - tf.pos.z), Math.min(1, dt * 6));
+      }
+
+      const ng = this.terrain.worldToGrid(tf.pos.x, tf.pos.z);
+      const nearBench = !moving && !tf.stationary && benches.some((b) => Math.abs(b.gx - ng.gx) <= 1 && Math.abs(b.gz - ng.gz) <= 1);
+      tf.model.group.position.copy(tf.pos);
+      tf.model.group.rotation.y = tf.facing;
+      tf.model.setWaving(tf.waveTimer > 0 || (!moving && distP > 1.2 && distP < 3.6));
+      tf.model.setSitting(nearBench);
+      tf.model.update(dt, moving);
+
+      if (tf.activeEmoteTimer > 0) {
+        tf.activeEmoteTimer -= dt;
+        if (tf.activeEmoteTimer <= 0) tf.activeEmote = null;
+      } else if (!hideBubbles) {
+        tf.emoteTimer -= dt;
+        if (tf.emoteTimer <= 0) {
+          tf.activeEmote = tf.emotes[Math.floor(Math.random() * tf.emotes.length)];
+          tf.activeEmoteTimer = 2.4;
+          tf.emoteTimer = 5.0 + Math.random() * 5.0;
+        }
+      }
+
+      if (!hideBubbles && tf.activeEmote && distP < 18) {
+        this.projVec.set(tf.pos.x, tf.pos.y + 1.72, tf.pos.z);
+        this.projVec.project(this.camera);
+        tf.bubbleEl.style.left = `${Math.round((this.projVec.x * 0.5 + 0.5) * window.innerWidth)}px`;
+        tf.bubbleEl.style.top = `${Math.round((-this.projVec.y * 0.5 + 0.5) * window.innerHeight)}px`;
+        tf.bubbleEl.textContent = tf.activeEmote;
+        tf.bubbleEl.classList.add('visible');
+      } else {
+        tf.bubbleEl.classList.remove('visible');
       }
     }
   }

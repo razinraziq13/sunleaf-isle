@@ -1,10 +1,13 @@
 import type { ToolId } from '../types';
 
+export type SmartContextMode = 'decor' | 'next' | 'wave';
+
 export interface TouchControlsCallbacks {
   onMove: (dx: number, dz: number, sprinting: boolean) => void;
   onAction: () => void;
   onInteract: () => void;
-  onRotateCamera: (dir: -1 | 1) => void;
+  onSmartContext: (mode: SmartContextMode) => void;
+  onQuickSnack: () => void;
 }
 
 const TOOL_TOUCH_META: Record<ToolId, { icon: string; label: string }> = {
@@ -20,15 +23,17 @@ const TOOL_TOUCH_META: Record<ToolId, { icon: string; label: string }> = {
 };
 
 const INTERACT_VERBS: Array<[RegExp, string]> = [
+  [/\bstep outside\b|\bexit\b|\bleave\b|\bclimb exit\b|\bsail back\b/i, '🚪 Exit'],
   [/\btalk\b|\bspeak\b|\bchat\b/i, 'Talk'],
-  [/\bshop\b|\bbuy\b|\bstore\b|\bupgrade\b/i, 'Shop'],
+  [/\bshop\b|\bbuy\b|\bstore\b|\bupgrade\b|\bflora\b/i, 'Shop'],
+  [/\blibrary\b|\bread\b|\bbooks\b/i, 'Read'],
   [/\bcook\b|\bcampfire\b|\bbake\b/i, 'Cook'],
   [/\bsleep\b|\bbed\b|\brest\b/i, 'Sleep'],
-  [/\benter\b|\bgo inside\b|\bcottage\b|\bmuseum\b|\bcave\b|\bdescend\b|\bexit\b|\bleave\b/i, 'Enter'],
+  [/\benter\b|\bgo inside\b|\bcottage\b|\bmuseum\b|\bcave\b|\bdescend\b/i, 'Enter'],
   [/\bpet\b|\bcuddle\b|\bchicken\b|\bcow\b|\bsheep\b/i, 'Pet'],
   [/\bsit\b|\bbench\b|\blog\b/i, 'Sit'],
   [/\bharvest\b|\bpick\b|\bcollect\b|\begg\b|\bmilk\b|\bwool\b|\bshake\b|\bpearl\b|\bcoconut\b/i, 'Grab'],
-  [/\bmail\b|\bletter\b|\bboard\b|\bread\b|\bnote\b|\bbottle\b/i, 'Read'],
+  [/\bmail\b|\bletter\b|\bboard\b|\bnote\b|\bbottle\b/i, 'Read'],
   [/\btravel\b|\bsail\b|\bboat\b|\bpier\b/i, 'Travel'],
   [/\bdeposit\b|\bship\b|\bbin\b/i, 'Ship'],
   [/\bwardrobe\b|\bmirror\b|\bwear\b|\bcustomize\b/i, 'Mirror'],
@@ -59,6 +64,11 @@ export class TouchControls {
   private readonly actionLabel: HTMLElement;
   private readonly interactBtn: HTMLButtonElement;
   private readonly interactLabel: HTMLElement;
+  private readonly smartBtn: HTMLButtonElement;
+  private readonly smartIcon: HTMLElement;
+  private readonly smartLabel: HTMLElement;
+  private readonly snackBtn: HTMLButtonElement;
+  private readonly snackCount: HTMLElement;
   private readonly callbacks: TouchControlsCallbacks;
 
   private activePointerId: number | null = null;
@@ -71,6 +81,9 @@ export class TouchControls {
   private lastTool: ToolId | null = null;
   private lastVerb: string | null = '__init__';
   private lastDisabled = false;
+  private smartMode: SmartContextMode = 'wave';
+  private lastSmartMode: SmartContextMode | null = null;
+  private lastSnackKey = '';
   private hidden = false;
 
   constructor(container: HTMLElement, callbacks: TouchControlsCallbacks) {
@@ -86,13 +99,19 @@ export class TouchControls {
       </div>
       <div class="touch-right">
         <div class="touch-cam-row">
-          <button type="button" class="touch-btn touch-cam-btn" id="touch-cam-left" aria-label="Rotate camera left">↺</button>
-          <button type="button" class="touch-btn touch-cam-btn" id="touch-cam-right" aria-label="Rotate camera right">↻</button>
+          <button type="button" class="touch-btn touch-smart-btn" id="touch-smart-btn" aria-label="Wave">
+            <span class="touch-btn-icon" id="touch-smart-icon" aria-hidden="true">👋</span>
+            <span class="touch-btn-label" id="touch-smart-label">Wave</span>
+          </button>
+          <button type="button" class="touch-btn touch-snack-btn" id="touch-snack-btn" aria-label="Eat snack">
+            <span class="touch-btn-icon" aria-hidden="true">🍎</span>
+            <span class="touch-btn-label" id="touch-snack-count">0</span>
+          </button>
         </div>
         <div class="touch-action-row">
           <button type="button" class="touch-btn touch-interact-btn" id="touch-interact-btn" aria-label="Interact">
             <span class="touch-btn-icon" aria-hidden="true">✋</span>
-            <span class="touch-btn-label" id="touch-interact-label">Talk</span>
+            <span class="touch-btn-label" id="touch-interact-label">Use</span>
           </button>
           <button type="button" class="touch-btn touch-action-btn" id="touch-action-btn" aria-label="Use tool">
             <span class="touch-btn-icon" id="touch-action-icon" aria-hidden="true">⛏</span>
@@ -110,6 +129,11 @@ export class TouchControls {
     this.actionLabel = this.root.querySelector('#touch-action-label')!;
     this.interactBtn = this.root.querySelector('#touch-interact-btn')!;
     this.interactLabel = this.root.querySelector('#touch-interact-label')!;
+    this.smartBtn = this.root.querySelector('#touch-smart-btn')!;
+    this.smartIcon = this.root.querySelector('#touch-smart-icon')!;
+    this.smartLabel = this.root.querySelector('#touch-smart-label')!;
+    this.snackBtn = this.root.querySelector('#touch-snack-btn')!;
+    this.snackCount = this.root.querySelector('#touch-snack-count')!;
 
     this.joyBase.addEventListener('pointerdown', this.onJoyDown);
     this.joyBase.addEventListener('pointermove', this.onJoyMove);
@@ -118,34 +142,19 @@ export class TouchControls {
     this.joyBase.addEventListener('lostpointercapture', this.onJoyEnd);
 
     const stop = (e: Event) => e.stopPropagation();
-    this.actionBtn.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      if (!this.hidden) this.callbacks.onAction();
-    });
-    this.actionBtn.addEventListener('click', stop);
+    const bindTap = (btn: HTMLButtonElement, fn: () => void) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (!this.hidden) fn();
+      });
+      btn.addEventListener('click', stop);
+    };
 
-    this.interactBtn.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      if (!this.hidden) this.callbacks.onInteract();
-    });
-    this.interactBtn.addEventListener('click', stop);
-
-    const camLeft = this.root.querySelector<HTMLButtonElement>('#touch-cam-left')!;
-    const camRight = this.root.querySelector<HTMLButtonElement>('#touch-cam-right')!;
-    camLeft.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      if (!this.hidden) this.callbacks.onRotateCamera(-1);
-    });
-    camRight.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      if (!this.hidden) this.callbacks.onRotateCamera(1);
-    });
-    camLeft.addEventListener('click', stop);
-    camRight.addEventListener('click', stop);
+    bindTap(this.actionBtn, () => this.callbacks.onAction());
+    bindTap(this.interactBtn, () => this.callbacks.onInteract());
+    bindTap(this.smartBtn, () => this.callbacks.onSmartContext(this.smartMode));
+    bindTap(this.snackBtn, () => this.callbacks.onQuickSnack());
   }
 
   private readonly onJoyDown = (e: PointerEvent): void => {
@@ -221,6 +230,33 @@ export class TouchControls {
     this.actionIcon.textContent = meta.icon;
     this.actionLabel.textContent = meta.label;
     this.actionBtn.classList.toggle('locked', locked);
+  }
+
+  public updateSmartContext(mode: SmartContextMode): void {
+    if (mode === this.lastSmartMode) return;
+    this.lastSmartMode = mode;
+    this.smartMode = mode;
+    if (mode === 'decor') {
+      this.smartIcon.textContent = '🛋️';
+      this.smartLabel.textContent = 'Decor';
+      this.smartBtn.setAttribute('aria-label', 'Toggle Decor Mode');
+    } else if (mode === 'next') {
+      this.smartIcon.textContent = '⇄';
+      this.smartLabel.textContent = 'Next';
+      this.smartBtn.setAttribute('aria-label', 'Cycle item');
+    } else {
+      this.smartIcon.textContent = '👋';
+      this.smartLabel.textContent = 'Wave';
+      this.smartBtn.setAttribute('aria-label', 'Wave to neighbors');
+    }
+  }
+
+  public updateQuickSnack(count: number, energyFull: boolean): void {
+    const key = `${count}:${energyFull}`;
+    if (key === this.lastSnackKey) return;
+    this.lastSnackKey = key;
+    this.snackCount.textContent = String(count);
+    this.snackBtn.classList.toggle('dimmed', count <= 0 || energyFull);
   }
 
   public updateInteractPrompt(prompt: string | null): void {

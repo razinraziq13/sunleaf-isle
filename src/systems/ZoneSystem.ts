@@ -1,4 +1,4 @@
-import { isInsideFarmPlot } from '../world/IslandGenerator';
+import { isInsideFarmPlot, ZONES } from '../world/IslandGenerator';
 
 export type ZoneId =
   | 'farm'
@@ -107,10 +107,14 @@ export function resolveZone(sceneMode: SceneMode, gx: number, gz: number, caveFl
     };
   }
   if (isInsideFarmPlot(gx, gz)) return ZONE_META.farm;
-  if (gz >= 86) return ZONE_META.goldenCoast;
-  if (gz <= 42) return gx < 58 ? ZONE_META.pineWoods : ZONE_META.lookoutCliff;
-  if (gx >= 85) return ZONE_META.meadow;
-  return ZONE_META.town;
+  const inRect = (r: { x0: number; z0: number; x1: number; z1: number }) =>
+    gx >= r.x0 && gx <= r.x1 && gz >= r.z0 && gz <= r.z1;
+  if (inRect(ZONES.TOWN)) return ZONE_META.town;
+  if (inRect(ZONES.BEACH)) return ZONE_META.goldenCoast;
+  if (inRect(ZONES.PINE_WOODS)) return ZONE_META.pineWoods;
+  if (inRect(ZONES.CLIFF)) return ZONE_META.lookoutCliff;
+  if (inRect(ZONES.MEADOW)) return ZONE_META.meadow;
+  return ZONE_META.farm;
 }
 
 export class ZoneSystem {
