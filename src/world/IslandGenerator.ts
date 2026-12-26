@@ -93,6 +93,10 @@ export interface DistrictLabel {
 }
 
 export interface IslandLayout {
+  coreOffset: number;
+  greenhouseBounds: ZoneRect;
+  mailboxTile: GridCoord;
+  planterTiles: GridCoord[];
   size: MapSize;
   archetype: IslandArchetype;
   zones: WorldZones;
@@ -492,11 +496,17 @@ export function generateIsland(size: MapSize = 128, archetype: IslandArchetype =
     flora: floraNpcTile,
   };
 
+  const planterTiles = [
+    [56, 53], [61, 51], [65, 51], [66, 54], [77, 54],
+    [56, 59], [66, 58], [72, 54], [77, 68], [56, 68],
+  ].map(([gx, gz]) => ({ gx, gz }));
+
   // Track all blocked tiles for BFS & tree-clearance
   const tempBlocked = new Set<string>();
   const blockRect = (x0: number, z0: number, x1: number, z1: number): void => {
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) tempBlocked.add(`${x},${z}`);
   };
+  for (const p of planterTiles) tempBlocked.add(`${p.gx},${p.gz}`);
   for (const t of tentTiles) tempBlocked.add(`${t.gx},${t.gz}`);
   tempBlocked.add(`${binTile.gx},${binTile.gz}`);
   for (const s of shopTiles) tempBlocked.add(`${s.gx},${s.gz}`);
@@ -590,8 +600,7 @@ export function generateIsland(size: MapSize = 128, archetype: IslandArchetype =
     }
   }
 
-  // Automated BFS flood-fill confirming 100% reachability across all districts!
-  const walkability = runWalkabilityBFS(grid, spawnTile, tempBlocked, treeSet, {
+  const targets: Record<string, GridCoord> = {
     cottageDoor: { gx: 26, gz: 54 },
     shippingBinFront: { gx: 31, gz: 54 },
     coopFront: { gx: 22, gz: 62 },
@@ -619,12 +628,7 @@ export function generateIsland(size: MapSize = 128, archetype: IslandArchetype =
     koiPondBank: { gx: 97, gz: 64 },
     goldenCoastWest: { gx: 37, gz: 96 },
     fishingPierTip: { gx: 63, gz: 109 },
-    ...Object.fromEntries(fastTravelSignposts.map((sp) => [`sign_${sp.id}`, sp.spawnTile])),
-  });
-
-  if (!walkability.allZonesReachable) {
-    console.warn('128x128 Island BFS walkability warning:', walkability.unreachableTargets);
-  }
+  };
 
   // Apply subtle archetype flavor cleanly on outer meadow/woods/coast tiles (never touching core Farm/Town/Paths!)
   const isProtected = (gx: number, gz: number) =>
@@ -780,23 +784,36 @@ export function generateIsland(size: MapSize = 128, archetype: IslandArchetype =
           type = 'sand';
           elevation = 0;
         }
+        // A rounded inlet follows the original beaches and opens south to sea.
+        const x = Math.abs(gx - half);
+        const z = gz - oz;
+        const inlet = Math.hypot(Math.max(0, x - 40), Math.max(0, Math.abs(z - 59) - 35)) - 23;
+        const coast = z >= 103 ? Math.min(inlet, x - 9 - (z - 103) * 0.24) : inlet;
+        if (coast < 0) {
+          type = 'water';
+          elevation = 0;
+        } else if (coast < 3 && type === 'grass') {
+          type = 'sand';
+          elevation = 0;
+        }
         row.push({ gx, gz, type, elevation });
       }
       finalGrid.push(row);
     }
-    // Copy the core 128x128 landmass right into the center (keep outer water rim around core beaches merged cleanly)
+    // Keep the original land, ramps and piers. The inlet already covers inland water.
     for (let gz = 0; gz < 128; gz++) {
       for (let gx = 0; gx < 128; gx++) {
         const cell = grid[gz][gx];
-        if (cell.type !== 'water' || (gz >= 12 && gz <= 104 && gx >= 12 && gx <= 114)) {
+        if (cell.type !== 'water') {
           finalGrid[gz + oz][gx + ox] = { ...cell, gx: gx + ox, gz: gz + oz };
         }
       }
     }
-    // Wide 2-tile obstacle-free trails radiating N/S/E/W from the core into the outer ring
+    // Cross both shores at deck height without repainting the farm or town.
     for (let gx = 16; gx <= size - 17; gx++) {
+      if (gx >= ox + 18 && gx <= ox + 111) continue;
       for (const rz of [57 + oz, 58 + oz]) {
-        if (finalGrid[rz][gx].type === 'water') {
+        if (finalGrid[rz][gx].elevation === 0) {
           finalGrid[rz][gx] = { gx, gz: rz, type: 'bridge', elevation: 1, noProp: true };
         } else if (finalGrid[rz][gx].elevation === 1) {
           finalGrid[rz][gx] = { gx, gz: rz, type: 'dirt', elevation: 1, noProp: true };
@@ -834,23 +851,48 @@ export function generateIsland(size: MapSize = 128, archetype: IslandArchetype =
     }
   }
 
-  // Activate shifted zone bounds once the core 128x128 layout & BFS have finished.
+  // Use the same bounds for planting and the greenhouse model.
   activeFarmBounds = zones.FARM_PLOT;
-  activeGreenhouseBounds = {
-    x0: GREENHOUSE_BOUNDS.x0 + ox,
-    z0: GREENHOUSE_BOUNDS.z0 + oz,
-    x1: GREENHOUSE_BOUNDS.x1 + ox,
-    z1: GREENHOUSE_BOUNDS.z1 + oz,
-  };
+  activeGreenhouseBounds = shiftRect(GREENHOUSE_BOUNDS);
 
-  // Final strict guarantee: zero trees or flowers on any noProp path/bridge/ramp tile!
-  const cleanTreeTiles = finalTreeTiles.filter((t) => !finalGrid[t.gz]?.[t.gx]?.noProp);
-  const cleanFlowerTiles = finalFlowerTiles.filter((f) => !finalGrid[f.gz]?.[f.gx]?.noProp);
+  // Reserve structures before scattering vegetation on the finished terrain.
+  const blocked = new Set<string>();
+  for (const key of [...tempBlocked, ...coopClearSet]) {
+    const [x, z] = key.split(',').map(Number);
+    blocked.add(`${x + ox},${z + oz}`);
+  }
+  const mailboxTile = shiftCoord({ gx: 25, gz: 54 });
+  blocked.add(`${mailboxTile.gx},${mailboxTile.gz}`);
+  const destinations: Record<string, GridCoord> = {};
+  for (const [name, tile] of Object.entries(targets)) destinations[name] = shiftCoord(tile);
+  for (const { id, tile, spawnTile } of finalSignposts) {
+    blocked.add(`${tile.gx},${tile.gz}`);
+    destinations['sign_' + id] = spawnTile;
+  }
+  const occupied = new Set(blocked);
+  for (const { gx, gz } of Object.values(destinations)) occupied.add(`${gx},${gz}`);
+  const reserve = ({ gx, gz }: GridCoord, allowSand: boolean) => {
+    const cell = finalGrid[gz]?.[gx];
+    const key = `${gx},${gz}`;
+    if (!cell || cell.noProp || occupied.has(key)) return false;
+    if (cell.type !== 'grass' && !(allowSand && cell.type === 'sand')) return false;
+    occupied.add(key);
+    return true;
+  };
+  const cleanTreeTiles = finalTreeTiles.filter(t => reserve(t, archetype === 'archipelago'));
+  const cleanFlowerTiles = finalFlowerTiles.filter(f => reserve(f, false));
+  const trees = new Set(cleanTreeTiles.map(t => `${t.gx},${t.gz}`));
+  const walkability = runWalkabilityBFS(finalGrid, finalSpawnTile, blocked, trees, destinations);
+  if (!walkability.allZonesReachable) console.warn('Unreachable island destinations', walkability.unreachableTargets);
 
   return {
     size,
     archetype,
     zones,
+    coreOffset: ox,
+    greenhouseBounds: activeGreenhouseBounds,
+    mailboxTile,
+    planterTiles: planterTiles.map(shiftCoord),
     grid: finalGrid,
     tentAnchor: finalTentAnchor,
     tentTiles: finalTentTiles,
@@ -924,8 +966,8 @@ function runWalkabilityBFS(
   visited.add(`${start.gx},${start.gz}`);
   const dirs: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head];
     const fromCell = grid[cur.gz]?.[cur.gx];
     if (!fromCell) continue;
     for (const [dx, dz] of dirs) {

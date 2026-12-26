@@ -10,7 +10,7 @@ export const CHECKLIST_STEPS: { key: keyof Pick<StarterChecklistState, 'tilled' 
 
 export class StarterChecklist {
   private readonly el: HTMLElement;
-  private collapsed = false;
+  private collapsed = window.matchMedia('(max-width: 900px), (max-height: 500px)').matches;
 
   constructor(root: HTMLElement, private readonly onDismiss: () => void) {
     this.el = document.createElement('div');

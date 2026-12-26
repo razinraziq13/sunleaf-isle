@@ -1,4 +1,3 @@
-import { GRID_SIZE } from '../types';
 import * as THREE from 'three';
 import { texture } from './ProceduralTextures';
 import type { IslandLayout } from './IslandGenerator';
@@ -37,9 +36,11 @@ export function plantGrove(parent: THREE.Group, terrain: TerrainGrid, layout: Is
     };
   }
   const puff = new THREE.IcosahedronGeometry(1,1);
-  for (let gz=0;gz<GRID_SIZE;gz+=24) for(let gx=0;gx<GRID_SIZE;gx+=24) {
+  for (let gz=0;gz<layout.size;gz+=24) for(let gx=0;gx<layout.size;gx+=24) {
     const local = (t: {gx:number;gz:number})=> t.gx>=gx && t.gx<gx+24 && t.gz>=gz && t.gz<gz+24;
     const trees = layout.treeTiles.filter(local);
+    const patch = layout.flowerTiles.filter(local);
+    if (!trees.length && !patch.length) continue;
     const count = trees.length;
     const trunk = batch(new THREE.CylinderGeometry(.13,.21,1,8),
       new THREE.MeshStandardMaterial({color:0x965c3d,map:texture('planks'),roughness:.91}),count,true);
@@ -66,7 +67,6 @@ export function plantGrove(parent: THREE.Group, terrain: TerrainGrid, layout: Is
         light(x-.05,y+(pine?1.86:1.64),z-.1,.59*r,pine ? .85 : .53,.56*r);
       }
     }
-    const patch = layout.flowerTiles.filter(local);
     const flowers = patch.length*3;
     if (!flowers) continue;
     const stem = batch(new THREE.CylinderGeometry(.012,.018,1,4),new THREE.MeshStandardMaterial({color:0x4a9948}),flowers);

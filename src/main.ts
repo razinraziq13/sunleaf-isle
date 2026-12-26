@@ -145,7 +145,7 @@ function boot(): void {
   const island = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(41, 1, 0.2, 155);
   const layout = generateIsland();
-  const terrain = new TerrainGrid(layout.grid);
+  const terrain = new TerrainGrid(layout.grid, layout.zones.TOWN);
   const props = new PropsManager(terrain, layout);
   island.add(terrain.group, props.group);
 

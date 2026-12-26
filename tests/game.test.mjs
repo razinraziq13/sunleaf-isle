@@ -15,6 +15,49 @@ const { DayCycleSystem } = await server.ssrLoadModule('/src/systems/DayCycleSyst
 const { AutomationSystem } = await server.ssrLoadModule('/src/systems/AutomationSystem.ts');
 const { depositInventory, computeShippingPayout } = await server.ssrLoadModule('/src/systems/ShopSystem.ts');
 
+const { generateIsland, isInsideGreenhouse } = await server.ssrLoadModule('/src/world/IslandGenerator.ts');
+
+for (const size of [128, 224, 300]) {
+  for (const kind of ['classic', 'highland', 'riverlands', 'archipelago']) {
+    test(`${kind} ${size} has a navigable harbour, aligned buildings and clear paths`, () => {
+      const l = generateIsland(size, kind);
+      const { grid, pierRect: pier, walkability, greenhouseBounds: house } = l;
+      const offset = (size - 128) / 2;
+      assert.equal(l.coreOffset, offset);
+      assert.deepEqual(l.mailboxTile, { gx: 25 + offset, gz: 54 + offset });
+      assert.ok(isInsideGreenhouse(house.x0, house.z0) && isInsideGreenhouse(house.x1, house.z1));
+      assert.equal(house.x0, 38 + offset);
+      assert.equal(house.z0, 49 + offset);
+      assert.equal(l.fastTravelSignposts.length, size === 128 ? 4 : 6);
+      assert.deepEqual(walkability.unreachableTargets, []);
+      assert.ok(walkability.reachableCount > size * size / 3);
+      for (let z = pier.z0; z <= pier.z1; z++) {
+        assert.equal(grid[z][pier.x0 - 1].type, 'water');
+        assert.equal(grid[z][pier.x1 + 1].type, 'water');
+        for (let x = pier.x0; x <= pier.x1; x++) assert.equal(grid[z][x].type, 'bridge');
+      }
+      assert.equal(l.pierBoatTile.gz, pier.z1 + 1);
+      for (let z = pier.z1 + 1; z < size; z++) assert.equal(grid[z][l.pierBoatTile.gx].type, 'water');
+      const occupied = new Set();
+      for (const [name, tiles] of Object.entries(l)) {
+        if (!/Tiles?$/.test(name) || name === 'pierBoatTile') continue;
+        for (const tile of [tiles].flat()) {
+          const { gx, gz } = tile;
+          const cell = grid[gz][gx];
+          const key = gx + ',' + gz;
+          assert.ok(!occupied.has(key), name + ' overlaps at ' + key);
+          occupied.add(key);
+          assert.ok(['grass', 'dirt', 'sand'].includes(cell.type), name + ' on ' + cell.type);
+          if (name === 'flowerTiles' || name === 'treeTiles') {
+            assert.ok(!cell.noProp);
+            assert.ok(cell.type === 'grass' || (kind === 'archipelago' && name === 'treeTiles' && cell.type === 'sand'));
+          }
+        }
+      }
+    });
+  }
+}
+
 const values = new Map();
 const storage = {
   getItem: key => values.get(key) ?? null,

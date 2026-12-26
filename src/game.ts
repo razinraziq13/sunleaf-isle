@@ -196,7 +196,7 @@ export function createGame(
   const worldArchetype: IslandArchetype = setup?.archetype ?? saved?.v2?.archetype ?? 'classic';
   const layout = generateIsland(worldSize, worldArchetype);
   setActiveZones(layout.zones);
-  const terrain = new TerrainGrid(layout.grid);
+  const terrain = new TerrainGrid(layout.grid, layout.zones.TOWN);
   outdoorGroup.add(terrain.group);
 
   const props = new PropsManager(terrain, layout);
@@ -213,7 +213,7 @@ export function createGame(
 
   const mailbox = new MailboxSystem();
 
-  const festival = new FestivalSystem(terrain);
+  const festival = new FestivalSystem(terrain, layout.coreOffset);
   outdoorGroup.add(festival.group);
 
   const communityProjects = new CommunityProjectSystem(terrain);
@@ -261,7 +261,7 @@ export function createGame(
     {
       id: 'tobi',
       label: 'Tobi',
-      homeTile: { gx: 65, gz: 56 },
+      homeTile: { gx: 65 + layout.coreOffset, gz: 56 + layout.coreOffset },
       wanderRadius: 5,
       emotes: ['♪', '✨', '☕'],
       palette: { skin: 0xf6d3b6, hair: 0x2f2926, shirt: 0xe8f4ff, outfit: 0x5d8fc9, shoe: 0x4d3a2c, hatMain: 0xe06a4f, hatAccent: 0xffffff },
@@ -269,7 +269,7 @@ export function createGame(
     {
       id: 'mei',
       label: 'Mei',
-      homeTile: { gx: 60, gz: 56 },
+      homeTile: { gx: 60 + layout.coreOffset, gz: 56 + layout.coreOffset },
       wanderRadius: 5,
       emotes: ['♥', '♪', '🌸'],
       palette: { skin: 0xffe3ce, hair: 0x443045, shirt: 0xfff0f5, outfit: 0x9b7cc4, shoe: 0x624536, hatMain: 0xffe066, hatAccent: 0xffffff },
@@ -1126,7 +1126,7 @@ export function createGame(
   }
 
   function isAnyModalOpen(): boolean {
-    return !!getOpenModalEntry() || sleepModal.isSleeping || isTransitioning;
+    return introSystem.isActive || !!getOpenModalEntry() || sleepModal.isSleeping || isTransitioning;
   }
 
   async function warpToSignpost(id: FastTravelId): Promise<void> {
@@ -1305,6 +1305,14 @@ export function createGame(
     },
     onPause: () => { if (!isAnyModalOpen()) pause(); },
   });
+
+  // The HUD can wrap as the viewport, language and inventory change.
+  const hudTop = uiRoot.querySelector<HTMLElement>('.hud-top')!;
+  const hudSize = new ResizeObserver(() => {
+    uiRoot.style.setProperty('--hud-bottom', Math.ceil(hudTop.getBoundingClientRect().bottom) + 'px');
+  });
+  hudSize.observe(hudTop);
+  signal.addEventListener('abort', () => hudSize.disconnect());
 
   const starterChecklist = new StarterChecklist(uiRoot, () => {
     v3.checklist.dismissed = true;
@@ -3590,6 +3598,13 @@ export function createGame(
   // --- Input Bindings ---
   window.addEventListener('keydown', (e) => {
     if (paused || signal.aborted) return;
+    if (introSystem.isActive) {
+      if (['Escape', 'Space', 'Enter'].includes(e.code)) {
+        e.preventDefault();
+        introSystem.finish();
+      }
+      return;
+    }
     if (e.code === 'Tab') {
       const activeBackdrop = uiRoot.querySelector<HTMLElement>('.modal-backdrop.open');
       if (activeBackdrop) {
@@ -3667,15 +3682,11 @@ export function createGame(
       kalimbaBar.toggle();
       return;
     }
-    if (kalimbaBar.isOpen && /^Digit[1-5]$/.test(e.code)) {
+    if (!openModal && kalimbaBar.isOpen && /^Digit[1-5]$/.test(e.code)) {
       const idx = Number(e.code.slice(5)) - 1;
       kalimbaBar.pulsePad(idx);
       instrument.playNote(idx);
       particles.spawnFloatingText(controller.position.clone().add(new THREE.Vector3(0, 1.5, 0)), '♪', '#e59d4c');
-      return;
-    }
-    if (introSystem.isActive && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) {
-      introSystem.finish();
       return;
     }
     if (e.code === 'KeyI' && !isTransitioning && (!openModal || openModal.id === 'backpack')) {
@@ -3817,7 +3828,7 @@ export function createGame(
     scene,
     __COZY_GAME__: {
       getState: () => ({
-        slot: file.slot, appearance, playtime, settings, paused,
+        slot: file.slot, appearance, playtime, settings, paused, worldSize, worldArchetype,
         day,
         season,
         weather,
@@ -3840,11 +3851,15 @@ export function createGame(
           tentAnchor: layout.tentAnchor,
           binTile: layout.binTile,
           shopAnchor: layout.shopAnchor,
-          westHillRamp: { gx: 21, gz: 20 },
-          eastHillRamp: { gx: 41, gz: 20 },
-          westBridge: { gx: 21, gz: 43 },
-          eastBridge: { gx: 41, gz: 43 },
-          beach: { gx: 21, gz: 52 },
+          westHillRamp: { gx: 29 + layout.coreOffset, gz: 39 + layout.coreOffset },
+          eastHillRamp: { gx: 73 + layout.coreOffset, gz: 39 + layout.coreOffset },
+          westBridge: { gx: 85 + layout.coreOffset, gz: 56 + layout.coreOffset },
+          eastBridge: { gx: 87 + layout.coreOffset, gz: 78 + layout.coreOffset },
+          beach: { gx: 63 + layout.coreOffset, gz: 99 + layout.coreOffset },
+          mailbox: layout.mailboxTile,
+          festival: festival.boothTile,
+          greenhouse: layout.greenhouseBounds,
+          pier: layout.pierBoatTile,
         },
       }),
     },
@@ -3957,6 +3972,7 @@ export function createGame(
     elapsed += dt;
 
     const modalPaused = isAnyModalOpen();
+    if (modalPaused && kalimbaBar.isOpen) kalimbaBar.close();
     touchControls.setModalHidden(paused || modalPaused);
     controller.inputBlocked = modalPaused || (sceneMode !== 'interior' && fishing.phase !== 'idle');
 

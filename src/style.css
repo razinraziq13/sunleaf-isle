@@ -502,6 +502,10 @@ body {
   z-index: 40;
 }
 
+.modal-backdrop:not(.open) {
+  visibility: hidden;
+}
+
 .modal-backdrop.open {
   opacity: 1;
   pointer-events: auto;
@@ -1855,6 +1859,7 @@ body.touch-mode .key-hint {
 
 /* Keep hotbar clear of left joystick and right action cluster in touch mode */
 body.touch-mode .hotbar-wrap {
+  touch-action: pan-x;
   max-width: calc(100vw - 320px - env(safe-area-inset-left) - env(safe-area-inset-right));
   overflow-x: auto;
   overflow-y: hidden;
@@ -2033,12 +2038,14 @@ body.touch-mode .key-hint {
     width: 64px;
     height: 64px;
   }
-  body.touch-mode .hotbar-wrap {
-    max-width: calc(100vw - 296px - env(safe-area-inset-left) - env(safe-area-inset-right));
-  }
 }
 
 /* Sunleaf Isle v3.0 Official Release UI */
+#ui-root [hidden],
+#ui-root:has(.intro-overlay:not([hidden])) > :not(.intro-overlay) {
+  display: none !important;
+}
+.checklist-card, .kalimba-bar { pointer-events: auto; }
 .intro-overlay {
   position: fixed; inset: 0; pointer-events: none; z-index: 55;
   display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
@@ -2067,7 +2074,7 @@ body.touch-mode .key-hint {
 .checklist-list { margin: 5px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
 .checklist-list li.done { opacity: 0.62; text-decoration: line-through; }
 .kalimba-bar {
-  position: fixed; left: 50%; bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px)); transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 100px); transform: translateX(-50%);
   z-index: 38; display: flex; align-items: center; gap: 8px;
   background: linear-gradient(#f8e8c8, #e6c692); border: 3px solid #8a5634; border-radius: 22px;
   padding: 8px 12px; box-shadow: 0 6px 20px rgba(38, 22, 10, 0.3);
@@ -2097,4 +2104,59 @@ body.touch-mode .key-hint {
 .scrap-photo-grid figure { margin: 0; background: #fff; border: 2px solid #e0c496; border-radius: 8px; padding: 3px; text-align: center; }
 .scrap-photo-grid img { width: 100%; height: 60px; object-fit: cover; border-radius: 5px; display: block; }
 .scrap-photo-grid figcaption { font-size: 10px; color: #6b452c; margin-top: 2px; }
+/* Leave space for the live HUD even when its pills wrap. */
+.hud-left-group, .hud-right-group, .hud-pill { max-width: 100%; }
+.hud-pill { flex-wrap: wrap; }
+#hud-stats-pill { justify-content: center; }
+.minimap-wrap.minimap-topright:not(.expanded), .checklist-card, .toast-banner, .zone-banner {
+  top: calc(var(--hud-bottom, 96px) + 8px);
+}
+.toast-banner, .zone-banner {
+  width: max-content;
+  max-width: min(42vw, 480px);
+  text-align: center;
+}
+#ui-root:has(.toast-banner.visible) .zone-banner { opacity: 0; }
+#ui-root:has(.kalimba-bar:not([hidden])) .action-prompt { visibility: hidden; }
+body.touch-mode .kalimba-bar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); }
+@media (max-width: 1024px), (max-height: 500px) {
+  .hud-top { gap: 4px; }
+  .hud-pill { gap: 4px; padding: 4px 7px; font-size: 12px; }
+  .icon-btn { width: 32px; height: 32px; }
+  .buy-seed-btn { padding: 5px 8px; }
+  .hud-divider { display: none; }
+  .hud-left-group { gap: 3px; }
+  .checklist-card { max-height: 30dvh; overflow-y: auto; }
+  .toast-banner, .zone-banner { padding: 5px 10px; font-size: 12px; }
+}
+@media (max-height: 500px) {
+  .hud-top { right: max(8px, env(safe-area-inset-right)); }
+  .minimap-wrap:not(.expanded) .minimap-canvas { width: 74px; height: 74px; }
+  #hud-stats-pill .hud-stat:not(:first-child) { display: none; }
+  .checklist-card { max-height: calc(100dvh - var(--hud-bottom) - 160px); }
+}
+@media (max-width: 760px) {
+  .hud-top { justify-content: center; }
+  .hud-left-group { align-items: center; }
+  #hud-day-pill { justify-content: center; }
+  #hud-stats-pill .hud-stat:not(:first-child) { display: none; }
+  .kalimba-title { display: none; }
+  .kalimba-bar { max-width: 98vw; gap: 4px; padding: 5px; }
+  .kalimba-pads { gap: 3px; }
+  .kalimba-pad { width: min(13vw, 46px); }
+  .toast-banner, .zone-banner { max-width: 88vw; }
+  #ui-root:has(.toast-banner.visible, .zone-banner.visible) :is(.checklist-card,.minimap-wrap:not(.expanded)) {
+    visibility: hidden;
+  }
+}
+@media (max-width: 600px) {
+  .hud-top { left: max(4px, env(safe-area-inset-left)); right: max(4px, env(safe-area-inset-right)); }
+  .day-badge { font-size: 12px; }
+  .energy-track { width: 32px; }
+  .minimap-wrap:not(.expanded) .minimap-canvas { width: 82px; height: 82px; }
+  .checklist-card { max-width: calc(100vw - 116px); }
+  body.touch-mode .hotbar-wrap:not(.static) { max-width: calc(100vw - 16px); }
+  body.touch-mode :is(.touch-left, .touch-right) { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px); }
+  body.touch-mode .kalimba-bar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 222px); }
+}
 body.gamepad-active .touch-controls { display: none !important; }

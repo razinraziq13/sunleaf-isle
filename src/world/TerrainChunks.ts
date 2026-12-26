@@ -12,7 +12,7 @@ import type { SeasonPalette } from '../systems/SeasonSystem';
 
 import { texture } from './ProceduralTextures';
 import { lagoon } from './Lagoon';
-import { ZONES } from './IslandGenerator';
+import type { ZoneRect } from './IslandGenerator';
 
 interface TuftEntry {
   wx: number;
@@ -131,7 +131,7 @@ export class TerrainChunks {
     }
   }
 
-  constructor(cells: TileCell[][]) {
+  constructor(cells: TileCell[][], private readonly town: ZoneRect) {
     this.cells = cells;
     this.size = cells.length;
     this.chunksPerSide = Math.ceil(this.size / CHUNK_SIZE);
@@ -653,10 +653,10 @@ export class TerrainChunks {
           iSand++;
         } else if (
           cell.type === 'dirt' &&
-          gx >= ZONES.TOWN.x0 &&
-          gx <= ZONES.TOWN.x1 &&
-          gz >= ZONES.TOWN.z0 &&
-          gz <= ZONES.TOWN.z1
+          gx >= this.town.x0 &&
+          gx <= this.town.x1 &&
+          gz >= this.town.z0 &&
+          gz <= this.town.z1
         ) {
           const isEdge =
             this.getCell(gx - 1, gz)?.type === 'grass' ||

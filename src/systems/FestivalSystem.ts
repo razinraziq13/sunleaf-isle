@@ -51,7 +51,7 @@ interface TokenEntry {
 
 export class FestivalSystem {
   public readonly group = new THREE.Group();
-  public readonly boothTile: GridCoord = { gx: 63, gz: 56 };
+  public readonly boothTile: GridCoord;
   public readonly boothWorld = new THREE.Vector3();
   public activeSeason: SeasonId | null = null;
   public isFestivalActive = false;
@@ -70,7 +70,8 @@ export class FestivalSystem {
   private bonfireFlame?: THREE.Mesh;
   private bonfireLight?: THREE.PointLight;
 
-  constructor(terrain: TerrainGrid) {
+  constructor(terrain: TerrainGrid, private readonly off: number) {
+    this.boothTile = { gx: 63 + off, gz: 56 + off };
     this.terrain = terrain;
     this.group.name = 'FestivalSystem';
     const bw = terrain.gridToWorld(this.boothTile.gx, this.boothTile.gz);
@@ -119,8 +120,8 @@ export class FestivalSystem {
       this.group.add(booth);
 
       for (const [lx, lz] of [[57, 56], [69, 56], [59, 60], [67, 60]]) {
-        const lw = this.terrain.gridToWorld(lx, lz);
-        const ly = this.terrain.getSurfaceY(lx, lz);
+        const lw = this.terrain.gridToWorld(lx + this.off, lz + this.off);
+        const ly = this.terrain.getSurfaceY(lx + this.off, lz + this.off);
         const orb = new THREE.Mesh(
           new THREE.SphereGeometry(0.28, 8, 6),
           new THREE.MeshStandardMaterial({ color: 0xffb3d1, emissive: 0xff6ea1, emissiveIntensity: 1.1 }),
@@ -141,7 +142,8 @@ export class FestivalSystem {
           emissiveIntensity: 0.9,
           flatShading: true,
         });
-        for (const [gx, gz] of tokenCoords) {
+        for (const [x, z] of tokenCoords) {
+          const gx = x + this.off, gz = z + this.off;
           const tw = this.terrain.gridToWorld(gx, gz);
           const ty = this.terrain.getSurfaceY(gx, gz);
           const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), tMat);
@@ -160,8 +162,8 @@ export class FestivalSystem {
       booth.castShadow = true;
       this.group.add(booth);
 
-      const bf = this.terrain.gridToWorld(58, 99);
-      const fy = this.terrain.getSurfaceY(58, 99);
+      const bf = this.terrain.gridToWorld(58 + this.off, 99 + this.off);
+      const fy = this.terrain.getSurfaceY(58 + this.off, 99 + this.off);
       const logs = new THREE.Mesh(
         new THREE.CylinderGeometry(0.55, 0.7, 0.25, 7),
         new THREE.MeshStandardMaterial({ color: 0x6b442a, roughness: 0.92, flatShading: true }),
@@ -235,9 +237,9 @@ export class FestivalSystem {
   }
 
   private buildBuntingBanner(x0: number, z0: number, x1: number, z1: number, color: number): void {
-    const a = this.terrain.gridToWorld(x0, z0);
-    const b = this.terrain.gridToWorld(x1, z1);
-    const y = this.terrain.getSurfaceY(x0, z0);
+    const a = this.terrain.gridToWorld(x0 + this.off, z0 + this.off);
+    const b = this.terrain.gridToWorld(x1 + this.off, z1 + this.off);
+    const y = this.terrain.getSurfaceY(x0 + this.off, z0 + this.off);
     const postMat = new THREE.MeshStandardMaterial({ color: 0x7c5030, roughness: 0.9 });
     const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.8, 0.16), postMat);
     p1.position.set(a.wx, y + 1.4, a.wz);

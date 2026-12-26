@@ -5,7 +5,7 @@ import { buildBoat, dressFacade, buildTent, buildCottage, buildShopStall } from 
 import type { DecorKind, FastTravelId, GridCoord, PlacedDecor } from '../types';
 import { DECOR_DEFS } from '../systems/ShopSystem';
 import type { SeasonPalette } from '../systems/SeasonSystem';
-import { FARM_PLOT_BOUNDS, GREENHOUSE_BOUNDS, type FastTravelSignpost, type IslandLayout } from './IslandGenerator';
+import { type ZoneRect, type FastTravelSignpost, type IslandLayout } from './IslandGenerator';
 import type { TerrainGrid } from './TerrainGrid';
 
 interface BounceAnim {
@@ -57,7 +57,7 @@ export class PropsManager {
   public readonly caveDoorWorld = new THREE.Vector3();
   public readonly museumDoorWorld = new THREE.Vector3();
   public readonly pierBoatWorld = new THREE.Vector3();
-  public readonly mailboxTile: GridCoord = { gx: 25, gz: 54 };
+  public readonly mailboxTile: GridCoord;
   public readonly mailboxWorld = new THREE.Vector3();
   private mailboxFlagPivot?: THREE.Group;
   private mailboxBodyGroup?: THREE.Group;
@@ -159,6 +159,7 @@ export class PropsManager {
 
   constructor(terrain: TerrainGrid, layout: IslandLayout) {
     this.terrain = terrain;
+    this.mailboxTile = layout.mailboxTile;
     this.binTile = layout.binTile;
     this.campfireTile = layout.campfireTile;
     this.bulletinTile = layout.bulletinTile;
@@ -247,7 +248,7 @@ export class PropsManager {
     }
 
     // Farm Plot perimeter posts, border hedges, and east Wooden Entrance Arch
-    this.buildFarmPlotPerimeter();
+    this.buildFarmPlotPerimeter(layout);
 
     // Cozy Town additions: Stone Fountain, Blacksmith Forge, Nora's Cozy Café, Streetlamps
     this.buildStoneFountain(layout.fountainTile);
@@ -298,7 +299,7 @@ export class PropsManager {
     }
 
     // Instanced Town Flower Planters & Overhead String Lights
-    this.buildTownAtmosphere();
+    this.buildTownAtmosphere(layout);
 
     // NE Lookout Cliff Cave Entrance
     for (const ce of layout.caveEntranceTiles) {
@@ -317,7 +318,7 @@ export class PropsManager {
     this.buildTownMuseum(layout.museumAnchor, layout.museumDoorTile);
 
     // Farm Greenhouse (unlocked at 10 Museum donations)
-    this.buildGreenhouse();
+    this.buildGreenhouse(layout.greenhouseBounds);
 
     // Pier Rowboat (broken -> repaired -> Secret Reef Island)
     this.buildPierBoats(layout.pierBoatTile);
@@ -875,8 +876,9 @@ export class PropsManager {
     this.stumpMap.set(`${tile.gx},${tile.gz}`, g);
   }
 
-  private buildFarmPlotPerimeter(): void {
-    const { x0, z0, x1, z1 } = FARM_PLOT_BOUNDS;
+  private buildFarmPlotPerimeter(layout: IslandLayout): void {
+    const { x0, z0, x1, z1 } = layout.zones.FARM_PLOT;
+    const off = layout.coreOffset;
     const postMat = new THREE.MeshStandardMaterial({ map: texture('planks'), color: 0x7c5030, roughness: 0.9, flatShading: true });
     const capMat = new THREE.MeshStandardMaterial({ color: 0xd9a86c, roughness: 0.85, flatShading: true });
     const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x4f9450, roughness: 0.9, flatShading: true });
@@ -931,21 +933,21 @@ export class PropsManager {
     };
 
     for (let gx = x0 + 1; gx <= x1 - 1; gx++) {
-      if (gx >= 28 && gx <= 31) continue; // North road gap (west ramp)
-      if (gx >= 43 && gx <= 46) continue; // North road gap (east ramp)
+      if (gx >= 28 + off && gx <= 31 + off) continue; // North road gap (west ramp)
+      if (gx >= 43 + off && gx <= 46 + off) continue; // North road gap (east ramp)
       addHedge(gx, z0, true);
-      if (gx >= 36 && gx <= 39) continue; // South road gap (beach ramp)
+      if (gx >= 36 + off && gx <= 39 + off) continue; // South road gap (beach ramp)
       addHedge(gx, z1, true);
     }
     for (let gz = z0 + 1; gz <= z1 - 1; gz++) {
       addHedge(x0, gz, false);
-      if (gz >= 54 && gz <= 57) continue; // East entrance arch gap toward Town
+      if (gz >= 54 + off && gz <= 57 + off) continue; // East entrance arch gap toward Town
       addHedge(x1, gz, false);
     }
 
     // Wooden Entrance Arch on East edge of Farm Plot facing Town (gx: 47, gz: 55..57)
-    const archTopW = this.terrain.gridToWorld(x1, 56);
-    const archY = this.terrain.getSurfaceY(x1, 56);
+    const archTopW = this.terrain.gridToWorld(x1, 56 + off);
+    const archY = this.terrain.getSurfaceY(x1, 56 + off);
     const arch = new THREE.Group();
     arch.position.set(archTopW.wx + 0.42, archY, archTopW.wz);
     const legN = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.25, 0.24), archMat);
@@ -988,9 +990,9 @@ export class PropsManager {
     // Stone Gateway Pillars entering Sunlit Town (framing z: 55..57 boulevard)
     const pStone = new THREE.MeshStandardMaterial({ color: 0xc2bdb2, roughness: 0.9, flatShading: true });
     const pTrim = new THREE.MeshStandardMaterial({ color: 0x918c81, roughness: 0.92, flatShading: true });
-    for (const gz of [54, 58]) {
-      const pw = this.terrain.gridToWorld(52, gz);
-      const py = this.terrain.getSurfaceY(52, gz);
+    for (const gz of [54 + off, 58 + off]) {
+      const pw = this.terrain.gridToWorld(52 + off, gz);
+      const py = this.terrain.getSurfaceY(52 + off, gz);
       const pg = new THREE.Group();
       pg.position.set(pw.wx, py, pw.wz);
       const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.32, 0.66), pTrim);
@@ -1013,10 +1015,10 @@ export class PropsManager {
       { gx: 83, gz: 53, rotY: Math.PI / 2 },  // Wildflower Meadow bridge
     ];
     for (const ts of trailSigns) {
-      const cell = this.terrain.getCell(ts.gx, ts.gz);
+      const cell = this.terrain.getCell(ts.gx + off, ts.gz + off);
       if (!cell || cell.noProp || cell.type === 'dirt') continue;
-      const tw = this.terrain.gridToWorld(ts.gx, ts.gz);
-      const ty = this.terrain.getSurfaceY(ts.gx, ts.gz);
+      const tw = this.terrain.gridToWorld(ts.gx + off, ts.gz + off);
+      const ty = this.terrain.getSurfaceY(ts.gx + off, ts.gz + off);
       const sg = new THREE.Group();
       sg.position.set(tw.wx, ty, tw.wz);
       sg.rotation.y = ts.rotY;
@@ -1293,12 +1295,7 @@ export class PropsManager {
     this.group.add(g);
   }
 
-  private buildTownAtmosphere(): void {
-    // Instanced Flower Planters around Sunlit Town corners (keeps 60 FPS on Android!)
-    const planterCoords: [number, number][] = [
-      [56, 53], [61, 51], [65, 51], [66, 54], [77, 54],
-      [56, 59], [66, 58], [72, 54], [77, 68], [56, 68],
-    ];
+  private buildTownAtmosphere({ coreOffset: off, planterTiles: planterCoords }: IslandLayout): void {
     const potGeo = new THREE.BoxGeometry(0.56, 0.34, 0.56);
     const potMat = new THREE.MeshStandardMaterial({ color: 0xb86e4b, roughness: 0.86, flatShading: true });
     const pots = new THREE.InstancedMesh(potGeo, potMat, planterCoords.length);
@@ -1311,7 +1308,7 @@ export class PropsManager {
     const dummy = new THREE.Object3D();
     const palette = [0xff8ea6, 0xffe066, 0xc3b1f0, 0xffb37a, 0x8ae0c0];
     let bIdx = 0;
-    planterCoords.forEach(([gx, gz], idx) => {
+    planterCoords.forEach(({ gx, gz }, idx) => {
       const cell = this.terrain.getCell(gx, gz);
       if (cell) cell.blocked = true;
       const w = this.terrain.gridToWorld(gx, gz);
@@ -1343,9 +1340,9 @@ export class PropsManager {
     const wireMat = new THREE.LineBasicMaterial({ color: 0x4d3a2c });
     let sIdx = 0;
     for (const gx of stringXs) {
-      const wN = this.terrain.gridToWorld(gx, 54);
-      const wS = this.terrain.gridToWorld(gx, 58);
-      const y = this.terrain.getSurfaceY(gx, 54) + 2.55;
+      const wN = this.terrain.gridToWorld(gx + off, 54 + off);
+      const wS = this.terrain.gridToWorld(gx + off, 58 + off);
+      const y = this.terrain.getSurfaceY(gx + off, 54 + off) + 2.55;
       const pts: THREE.Vector3[] = [];
       for (let i = 0; i <= 6; i++) {
         const t = i / 6;
@@ -1716,8 +1713,7 @@ export class PropsManager {
     this.group.add(g);
   }
 
-  private buildGreenhouse(): void {
-    const { x0, z0, x1, z1 } = GREENHOUSE_BOUNDS;
+  private buildGreenhouse({ x0, z0, x1, z1 }: ZoneRect): void {
     const w0 = this.terrain.gridToWorld(x0, z0);
     const w1 = this.terrain.gridToWorld(x1, z1);
     const cx = (w0.wx + w1.wx) / 2;
