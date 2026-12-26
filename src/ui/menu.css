@@ -1,0 +1,115 @@
+.sunleaf {
+  --bark:#68412b;
+  --leaf:#356746;
+  color:var(--bark);
+  font:600 16px/1.35 "Segoe UI",sans-serif;
+}
+.sunleaf [hidden], .sunleaf[hidden], body[data-state=TITLE] :is(#ui-root,#floating-text-layer),
+body.no-map #minimap-wrap,body.no-hints :is(.action-prompt,#controls-toggle-btn,#controls-card) { display:none!important }
+.title-screen {
+  position:fixed; inset:0; z-index:60; display:flex; align-items:center;
+  background:linear-gradient(90deg,#233b365e,transparent 65%),linear-gradient(0deg,#1e3a3230,transparent 25%);
+  padding:max(16px, env(safe-area-inset-top)) max(7vw, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(7vw, env(safe-area-inset-left));
+  overflow:auto;
+}
+.title-board { width:min(355px,100%); margin:auto 0; text-align:center }
+.sunleaf h1,.sunleaf h2 { font-family:Georgia,serif; margin:0; text-align:center }
+.sunleaf h1 {
+  position:relative; z-index:1; font-size:clamp(58px,10vh,84px); letter-spacing:-.065em; line-height:.83;
+  color:#2f6244; -webkit-text-stroke:9px #fff2cc; paint-order:stroke fill;
+  filter:drop-shadow(0 5px #7b482d) drop-shadow(0 5px 9px #34271747);
+}
+.sunleaf h1 svg { width:43%; margin:0 auto -5px; display:block }
+.sunleaf h1 span { display:block; color:#af5427; font-size:.78em; font-style:italic; letter-spacing:-.045em }
+.title-board nav,dialog.sunleaf {
+  background:linear-gradient(#fffae8,#ffe9bf); border:4px solid #905834; border-radius:31px;
+  box-shadow:inset 0 0 0 4px #f5c684,0 6px #603f2b,0 16px 38px #29211142;
+}
+.title-board nav { margin-top:-15px; padding:42px 24px 25px }
+.sunleaf button,.sunleaf select,.sunleaf input { font:inherit; color:inherit; accent-color:var(--leaf) }
+.sunleaf button {
+  cursor:pointer; background:#fffcf1; border:2px solid #cc9762; border-radius:16px;
+  box-shadow:0 3px #c18a54; padding:10px 15px; min-height:44px;
+  font-weight:750; transition:transform .15s,background .15s;
+}
+.sunleaf button:hover { transform:translateY(-2px); background:#fff5d8 }
+.sunleaf button:active { transform:translateY(2px); box-shadow:none }
+.sunleaf :focus-visible { outline:3px solid #277e83; outline-offset:3px }
+.sunleaf button.primary { background:var(--leaf); color:#fffbe6; border-color:#29573a; box-shadow:0 3px #20412c,inset 0 2px #ffffff32 }
+.sunleaf button.primary:hover { background:#467d50 }
+.menu-list { display:grid; gap:12px; font-size:18px }
+.menu-pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:15px }
+.sunleaf .quiet { background:none; border:0; box-shadow:none; text-decoration:underline; font-size:14px; padding:6px }
+.sunleaf .danger, .sunleaf [role=alert] { color:#a43825 }
+.sunleaf [role=alert]:not(:empty) { background:#fff5dd; border-radius:12px; padding:8px; margin-top:15px }
+dialog.sunleaf { margin:auto; padding:24px 29px 30px; width:min(480px,94vw); max-height:90dvh; overflow:auto }
+dialog.sunleaf.wide { width:min(890px,94vw) }
+dialog.sunleaf::backdrop { background:#21363178; backdrop-filter:blur(5px) }
+.sunleaf header { display:flex; align-items:center; justify-content:space-between; margin-bottom:15px }
+.sunleaf h2 { font-size:30px; color:var(--leaf) }
+.sunleaf header button { font-size:25px; line-height:1; padding:0; width:40px; min-height:40px; border-radius:50% }
+.sunleaf h3,.sunleaf legend { font-size:14px; color:var(--leaf); margin:12px 0 5px; text-transform:uppercase; letter-spacing:.09em; font-weight:800 }
+.preferences label,.guide-row,.import-row { display:flex; align-items:center; gap:10px; padding:7px 0; font-size:15px }
+.preferences label>:first-child { margin-left:auto }
+.preferences output { text-align:right; width:44px }
+.preferences input[type=range] { width:33% }
+.preferences input[type=checkbox] { width:21px; height:21px }
+.sunleaf select,.farm-setup input:not([type=radio]) { padding:7px; border-radius:10px; border:1px solid #c4905e; background:#fffdf4; min-width:0 }
+.guide-row { border-bottom:1px solid #d0ad794d }
+.guide-row kbd { background:#ffe1a6; padding:5px; border-radius:8px; text-align:center; flex:0 0 36%; font:700 14px "Segoe UI" }
+.farm-setup,.farm-setup label { display:grid; gap:10px; min-width:0 }
+.farm-setup label { gap:4px; font-size:14px }
+.farm-setup input[type=color] { width:100%; height:42px; padding:2px; cursor:pointer }
+.outfit,.farm-setup fieldset,.slot-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.farm-setup fieldset { border:0; padding:0; margin:0 0 10px }
+.farm-setup fieldset label { cursor:pointer; text-align:center; align-content:start; padding:9px 4px; background:#fffaf0; border-radius:13px; border:2px solid transparent }
+.farm-setup fieldset label:has(:checked) { border-color:#417647; background:#ecf3d4 }
+.slot-card,.farm-setup small { overflow-wrap:anywhere }
+.slot-card { display:flex; flex-direction:column; background:#fff9e9; text-align:center; border-radius:18px; padding:14px; border:2px solid #ddba86 }
+.slot-card strong { font:700 21px Georgia; margin-top:8px }
+.slot-card p { white-space:pre-line; font-size:14px; line-height:1.7; flex:1 }
+.slot-card.empty { border-style:dashed; background:#fff8e073 }
+.slot-card.empty p::before { content:"🌱"; font-size:40px }
+.slot-card>div { margin-top:8px }
+.import-row { margin-top:14px; flex-wrap:wrap }
+.pause-toast { color:var(--leaf); text-align:center; font-size:16px }
+.pause-toast:empty { display:none }
+.about { line-height:1.65 }
+body[data-state=PAUSED] :is(#ui-root,#floating-text-layer) { pointer-events:none }
+@media(max-width:740px) {
+  .title-screen { justify-content:center }
+  .slot-grid { grid-template-columns:1fr }
+  dialog.sunleaf { padding:18px }
+  .preferences label { font-size:13px }
+}
+@media(max-height:610px) {
+  .title-screen { padding-block:12px }
+  .sunleaf h1 { font-size:46px }
+  .sunleaf h1 svg { width:85px }
+  .title-board nav { padding:29px 18px 16px; gap:8px }
+  .title-board button { padding:5px; min-height:36px }
+}
+@media(max-height:440px) {
+  .title-screen { padding-block:8px }
+  .sunleaf h1 { font-size:38px }
+  .sunleaf h1 svg { width:62px }
+  .title-board nav { margin-top:-10px; padding:18px 14px 12px }
+  .menu-list { gap:6px; font-size:15px }
+  .menu-pair { gap:6px; font-size:13px }
+  dialog.sunleaf {
+    padding:12px 16px 14px;
+    max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    width:min(760px, calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    overflow-y:auto;
+  }
+  .sunleaf header { margin-bottom:8px }
+  .sunleaf h2 { font-size:21px }
+  .sunleaf header button { width:34px; min-height:34px; font-size:20px }
+  .slot-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px }
+  .slot-card { padding:8px; border-radius:14px }
+  .slot-card strong { font-size:16px; margin-top:4px }
+  .slot-card p { font-size:12px; line-height:1.35 }
+  .preferences label { padding:4px 0; font-size:13px }
+}
+
+#scene-fade { z-index:80 }

@@ -1,0 +1,55 @@
+{
+  "name": "cozy-island-farm",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs",
+    "electron:dev": "electron . --dev",
+    "build:win": "npm run build && electron-builder --win",
+    "sync:android": "npm run build && npx cap sync android"
+  },
+  "build": {
+    "appId": "com.cozyisland.game",
+    "productName": "Sunleaf Isle",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ]
+    },
+    "portable": {
+      "artifactName": "Sunleaf-Isle-Windows-Portable.exe"
+    },
+    "nsis": {
+      "artifactName": "Sunleaf-Isle-Windows-Setup.exe",
+      "oneClick": false,
+      "allowToChangeDirectory": true
+    }
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@types/three": "^0.187.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}
